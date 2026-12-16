@@ -17,4 +17,5 @@ Nunito — © The Nunito Project Authors, SIL Open Font License 1.1 (`licencas/N
 
 ## Bibliotecas
 AndroidX / Jetpack Compose / Media3 (Apache 2.0), Coil (Apache 2.0),
-android-youtube-player de Pierfrancesco Soffritti (MIT).
+android-youtube-player de Pierfrancesco Soffritti (MIT), NanoHTTPD (BSD 3-Clause),
+QR Code generator de Project Nayuki (MIT).

@@ -20,6 +20,7 @@ data class Serie(
     val titulo: String,
     val capa: String,
     val fundo: String,
+    val teste: Boolean = false,
 )
 
 data class Video(
@@ -38,18 +39,48 @@ data class Video(
     /** Perfis que podem ver. Vazio = todos. */
     val perfis: Set<String> = emptySet(),
     val publicado: Boolean = true,
+    /** Veio com o app só para demonstração (o pai pode apagar tudo de uma vez). */
+    val teste: Boolean = false,
 )
+
+/** Uma fileira da tela de início, na ordem escolhida pelo pai. */
+data class ConfigFileira(val id: String, val ligada: Boolean = true) {
+    companion object {
+        const val CONTINUAR = "continuar"
+        const val FAVORITOS = "favoritos"
+        const val NOVIDADES = "novidades"
+        fun categoria(id: String) = "c:$id"
+    }
+}
 
 data class Catalogo(
     val perfis: List<Perfil>,
     val categorias: List<Categoria>,
     val series: List<Serie>,
     val videos: List<Video>,
+    /** Ordem das fileiras. Categorias que não estiverem aqui entram no fim, ligadas. */
+    val fileiras: List<ConfigFileira> = emptyList(),
+    /** Chave do item mostrado grande ao abrir ("v:id" ou "s:id"). Nulo = nenhum. */
+    val destaque: String? = null,
 ) {
+    fun categoria(id: String) = categorias.firstOrNull { it.id == id }
+    fun perfil(id: String) = perfis.firstOrNull { it.id == id }
+
+    /** Fileiras na ordem final, já com as categorias novas no fim. */
+    fun ordemFileiras(): List<ConfigFileira> {
+        val validas = buildSet {
+            add(ConfigFileira.CONTINUAR); add(ConfigFileira.FAVORITOS); add(ConfigFileira.NOVIDADES)
+            categorias.forEach { add(ConfigFileira.categoria(it.id)) }
+        }
+        val lista = fileiras.filter { it.id in validas }.distinctBy { it.id }.toMutableList()
+        for (id in validas) if (lista.none { it.id == id }) lista += ConfigFileira(id)
+        return lista
+    }
+
     fun video(id: String) = videos.firstOrNull { it.id == id }
     fun serie(id: String) = series.firstOrNull { it.id == id }
     fun episodios(serieId: String) =
-        videos.filter { it.serieId == serieId && it.publicado }.sortedBy { it.episodio ?: 0 }
+        videos.filter { it.serieId == serieId && it.publicado }.sortedWith(compareBy({ it.episodio ?: Int.MAX_VALUE }, { it.adicionadoEm }))
 }
 
 /** O que aparece numa capa: um vídeo solto ou uma série inteira. */

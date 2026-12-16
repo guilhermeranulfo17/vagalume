@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -15,7 +16,10 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.delay
 
-enum class Tecla { CIMA, BAIXO, ESQUERDA, DIREITA, OK, PLAY_PAUSE, VOLTAR_10, AVANCAR_10 }
+enum class Tecla { CIMA, BAIXO, ESQUERDA, DIREITA, OK, PLAY_PAUSE, VOLTAR_10, AVANCAR_10, MENU }
+
+/** Botão ☰ do controle abre o painel dos pais (onde fizer sentido). Nulo = ignora. */
+val LocalAbrirPainel = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 fun traduzir(key: Key): Tecla? = when (key) {
     Key.DirectionUp -> Tecla.CIMA
@@ -26,6 +30,7 @@ fun traduzir(key: Key): Tecla? = when (key) {
     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.Spacebar -> Tecla.PLAY_PAUSE
     Key.MediaRewind -> Tecla.VOLTAR_10
     Key.MediaFastForward -> Tecla.AVANCAR_10
+    Key.Menu -> Tecla.MENU
     else -> null
 }
 
@@ -36,6 +41,7 @@ fun traduzir(key: Key): Tecla? = when (key) {
 @Composable
 fun Modifier.controleRemoto(aoApertar: (Tecla) -> Boolean): Modifier {
     val foco = remember { FocusRequester() }
+    val abrirPainel = LocalAbrirPainel.current
     LaunchedEffect(Unit) {
         // A primeira tentativa pode acontecer antes da tela estar pronta.
         repeat(5) { runCatching { foco.requestFocus() }; delay(60) }
@@ -46,6 +52,7 @@ fun Modifier.controleRemoto(aoApertar: (Tecla) -> Boolean): Modifier {
         .onKeyEvent { evento ->
             if (evento.type != KeyEventType.KeyDown) return@onKeyEvent false
             val tecla = traduzir(evento.key) ?: return@onKeyEvent false
+            if (tecla == Tecla.MENU && abrirPainel != null) { abrirPainel(); return@onKeyEvent true }
             aoApertar(tecla)
         }
         .focusable()

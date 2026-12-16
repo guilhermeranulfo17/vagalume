@@ -2,7 +2,7 @@
   "_sobre": "Catálogo de TESTE da fase 3. Filmes abertos da Blender Foundation (Creative Commons Attribution). Nomes de perfil são de exemplo; os reais ficam só na TV.",
   "perfis": [
     { "id": "p1", "nome": "Perfil 1", "foto": "file:///android_asset/teste/perfil-1.webp", "ativo": true },
-    { "id": "p2", "nome": "Perfil 2", "foto": "file:///android_asset/teste/perfil-2.webp", "ativo": true }
+    { "id": "p2", "nome": "Perfil 2", "foto": "file:///android_asset/teste/perfil-2.webp", "ativo": false }
   ],
   "categorias": [
     { "id": "bichos", "nome": "Bichos", "icone": "pata" },
@@ -39,5 +39,6 @@
       "capa": "file:///android_asset/teste/spring-capa.webp", "fundo": "file:///android_asset/teste/spring-fundo.webp",
       "duracaoMin": 8, "categorias": ["historias"], "diasAtras": 6
     }
-  ]
+  ],
+  "destaque": "s:caminandes"
 }

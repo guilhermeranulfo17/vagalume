@@ -119,6 +119,7 @@ fun TelaPlayer(
         if (dur <= 0) return
         val pos = if (estado.terminou) dur else estado.posicaoMs
         repo.salvarProgresso(perfil.id, video.id, pos, dur)
+        if (video.duracaoMin <= 0) repo.aprenderDuracao(video.id, dur)
     }
     val salvarAtual by rememberUpdatedState(::salvar)
 
@@ -266,7 +267,7 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPr
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 lifecycle.addObserver(this)
                 val opcoes = IFramePlayerOptions.Builder(ctx)
-                    .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1)
+                    .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1).langPref("pt")
                     .build()
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {

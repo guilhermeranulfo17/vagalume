@@ -16,6 +16,9 @@ import app.vagalume.ui.Tela
 import app.vagalume.ui.TelaFim
 import app.vagalume.ui.Aviso
 import app.vagalume.ui.Icones
+import app.vagalume.ui.InfoPainel
+import app.vagalume.ui.TelaPainel
+import androidx.compose.ui.test.onNodeWithText
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -65,11 +68,26 @@ class TelasTest {
 
     private fun foto(nome: String) = regra.onRoot().captureRoboImage("build/telas/$nome.png")
 
-    @Test fun inicio() { abrir(Tela.Inicio); foto("1-inicio") }
-    @Test fun inicioOutraCapa() { abrir(Tela.Inicio); teclas(Key.DirectionRight.keyCode, Key.DirectionRight.keyCode); foto("2-inicio-terceira-capa") }
-    @Test fun inicioOutraFileira() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionRight.keyCode); foto("3-inicio-fileira-bichos") }
-    @Test fun inicioBarra() { abrir(Tela.Inicio); teclas(Key.DirectionLeft.keyCode); foto("4-inicio-barra-icones") }
-    @Test fun inicioDestaque() { abrir(Tela.Inicio); teclas(Key.DirectionUp.keyCode); foto("5-inicio-botao-assistir") }
+    // A TV abre no destaque escolhido pelo pai; seta para baixo vai para as fileiras.
+    @Test fun inicio() { abrir(Tela.Inicio); foto("1-inicio-destaque") }
+    @Test fun inicioOutraCapa() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionRight.keyCode, Key.DirectionRight.keyCode); foto("2-inicio-terceira-capa") }
+    @Test fun inicioOutraFileira() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionRight.keyCode); foto("3-inicio-segunda-fileira") }
+    @Test fun inicioBarra() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode); foto("4-inicio-barra-icones") }
+    @Test fun inicioDestaque() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionUp.keyCode); foto("5-inicio-botao-assistir") }
+    @Test fun botaoMenuAbreOPainel() {
+        val app = prepararImagens()
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio, infoPainel = { InfoPainel("192.168.0.12:8765", "K7PQ2M", "0.4.0", null) }) } }
+        esperar(1_000)
+        teclas(Key.Menu.keyCode)
+        regra.onNodeWithText("Painel dos pais").assertExists()
+        foto("10-painel-dos-pais")
+    }
+    @Test fun painelComVersaoNova() {
+        prepararImagens()
+        regra.setContent { TelaDeTV { TelaPainel({ InfoPainel("192.168.0.12:8765", "K7PQ2M", "0.4.0", "0.5.0") }, aoVoltar = {}) } }
+        esperar(500)
+        foto("11-painel-versao-nova")
+    }
     @Test fun perfis() { abrir(Tela.Perfis); foto("6-perfis") }
     @Test fun fimDoVideo() {
         val app = prepararImagens()

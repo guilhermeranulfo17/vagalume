@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -22,10 +23,17 @@ sealed interface Tela {
     data object Inicio : Tela
     data class Serie(val id: String) : Tela
     data class Player(val videoId: String) : Tela
+    data object Painel : Tela
 }
 
 @Composable
-fun AppVagalume(repo: Repositorio, aoSair: () -> Unit, telaInicial: Tela = Tela.Abertura) {
+fun AppVagalume(
+    repo: Repositorio,
+    aoSair: () -> Unit,
+    telaInicial: Tela = Tela.Abertura,
+    infoPainel: () -> InfoPainel = { InfoPainel(null, "", "", null) },
+) {
+    val versao = repo.versao // o painel mudou algo: redesenha
     val pilha = remember { mutableStateListOf(telaInicial) }
     var perfilId by remember { mutableStateOf(repo.perfisAtivos.singleOrNull()?.id ?: repo.perfisAtivos.firstOrNull()?.id) }
     val estadoInicio = remember { EstadoInicio() }
@@ -37,8 +45,15 @@ fun AppVagalume(repo: Repositorio, aoSair: () -> Unit, telaInicial: Tela = Tela.
 
     BackHandler { voltar() }
 
+    val atual = pilha.last()
+    val abrirPainel: (() -> Unit)? = when (atual) {
+        is Tela.Player, Tela.Painel, Tela.Abertura -> null
+        else -> { { ir(Tela.Painel) } }
+    }
+
+    CompositionLocalProvider(LocalAbrirPainel provides abrirPainel) {
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
-        when (val atual = pilha.last()) {
+        when (atual) {
             Tela.Abertura -> TelaAbertura {
                 val ativos = repo.perfisAtivos
                 if (ativos.size <= 1) recomecarCom(Tela.Inicio) else recomecarCom(Tela.Perfis)
@@ -53,7 +68,8 @@ fun AppVagalume(repo: Repositorio, aoSair: () -> Unit, telaInicial: Tela = Tela.
                     is ItemSerie -> ir(Tela.Serie(item.serie.id))
                     is ItemVideo -> ir(Tela.Player(item.video.id))
                 }
-            })
+            }, aoVazio = { TelaPainel(infoPainel, aoVoltar = null) })
+            Tela.Painel -> TelaPainel(infoPainel, aoVoltar = { voltar() })
             is Tela.Serie -> {
                 val serie = repo.catalogo.serie(atual.id)
                 if (serie == null) voltar() else TelaSerie(repo, perfil, serie) { v -> ir(Tela.Player(v.id)) }
@@ -67,5 +83,6 @@ fun AppVagalume(repo: Repositorio, aoSair: () -> Unit, telaInicial: Tela = Tela.
                 }
             }
         }
+    }
     }
 }

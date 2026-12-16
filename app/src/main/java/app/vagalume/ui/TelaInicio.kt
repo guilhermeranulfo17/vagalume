@@ -58,8 +58,11 @@ class EstadoInicio {
     val indices = mutableStateMapOf<String, Int>()
     var zona by mutableStateOf(Zona.CAPAS)
     var botao by mutableIntStateOf(0)
+    /** Mostrando o destaque escolhido pelo pai (logo ao abrir), em vez da capa focada. */
+    var vendoDestaque by mutableStateOf(false)
+    var iniciado = false
 
-    fun limpar() { fileiraId = null; indices.clear(); zona = Zona.CAPAS; botao = 0 }
+    fun limpar() { fileiraId = null; indices.clear(); zona = Zona.CAPAS; botao = 0; vendoDestaque = false; iniciado = false }
 }
 
 private const val NOVO_MS = 7L * 86_400_000L
@@ -70,16 +73,26 @@ fun TelaInicio(
     perfil: Perfil,
     estado: EstadoInicio,
     aoAbrir: (Item) -> Unit,
+    aoVazio: @Composable () -> Unit = { TelaVazia() },
     agora: Long = System.currentTimeMillis(),
 ) {
     val versao = repo.versao
     val fileiras = remember(versao, perfil.id) { repo.fileiras(perfil.id) }
-    if (fileiras.isEmpty()) { TelaVazia(); return }
+    val destaque = remember(versao, perfil.id) { repo.destaque(perfil.id) }
+    if (fileiras.isEmpty()) { aoVazio(); return }
+
+    // Ao abrir, começa no destaque escolhido pelo pai (se houver): OK já assiste.
+    if (!estado.iniciado) {
+        estado.iniciado = true
+        if (destaque != null) { estado.zona = Zona.DESTAQUE; estado.botao = 0; estado.vendoDestaque = true }
+    }
+    if (estado.vendoDestaque && (destaque == null || estado.zona != Zona.DESTAQUE)) estado.vendoDestaque = false
 
     val linha = fileiras.indexOfFirst { it.id == estado.fileiraId }.takeIf { it >= 0 } ?: 0
     val fileira = fileiras[linha]
     val indice = (estado.indices[fileira.id] ?: 0).coerceIn(0, fileira.itens.lastIndex)
-    val item = fileira.itens[indice]
+    val focado = fileira.itens[indice]
+    val item = if (estado.vendoDestaque && destaque != null) destaque else focado
     val favorito = remember(versao, item.chave) { repo.ehFavorito(perfil.id, item) }
 
     fun irParaLinha(nova: Int) { estado.fileiraId = fileiras[nova.coerceIn(0, fileiras.lastIndex)].id }
@@ -102,9 +115,9 @@ fun TelaInicio(
                 else -> {}
             }
             Zona.DESTAQUE -> when (t) {
-                Tecla.ESQUERDA -> if (estado.botao > 0) estado.botao-- else estado.zona = Zona.BARRA
+                Tecla.ESQUERDA -> if (estado.botao > 0) estado.botao-- else { estado.zona = Zona.BARRA; estado.vendoDestaque = false }
                 Tecla.DIREITA -> if (estado.botao < 1) estado.botao++
-                Tecla.BAIXO -> estado.zona = Zona.CAPAS
+                Tecla.BAIXO -> { estado.zona = Zona.CAPAS; estado.vendoDestaque = false }
                 Tecla.OK -> if (estado.botao == 0) aoAbrir(item) else repo.alternarFavorito(perfil.id, item)
                 Tecla.PLAY_PAUSE -> aoAbrir(item)
                 else -> {}
@@ -117,7 +130,7 @@ fun TelaInicio(
         Logo(Modifier.offset(28.dp, 20.dp))
         FotoPerfil(perfil.foto, 36.dp, modifier = Modifier.align(Alignment.TopEnd).offset((-48).dp, 22.dp))
 
-        Destaque(item, favorito, estado.zona == Zona.DESTAQUE, estado.botao, agora)
+        Destaque(item, favorito, estado.zona == Zona.DESTAQUE, estado.botao, agora, repo.duracaoMin(perfil.id, item))
 
         BarraIcones(fileiras, linha, estado.zona == Zona.BARRA)
 
@@ -165,12 +178,14 @@ private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
 }
 
 @Composable
-private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int, agora: Long) {
+private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int, agora: Long, minutos: Int) {
     // Espera um instante antes de trocar a imagem grande: rolar rápido não pesa no aparelho.
     val fundo by produceState(item.fundo, item.fundo) { delay(120); value = item.fundo }
     val forma = RoundedCornerShape(16.dp)
     Box(Modifier.offset(100.dp, 68.dp).size(812.dp, 240.dp).clip(forma).background(Cores.NavyEscuro)) {
-        Crossfade(fundo, animationSpec = tween(220), label = "fundo") { Imagem(it, Modifier.fillMaxSize()) }
+        Crossfade(fundo, animationSpec = tween(220), label = "fundo") {
+            if (it.isBlank()) CapaSemImagem(item.titulo, Modifier.fillMaxSize()) else Imagem(it, Modifier.fillMaxSize())
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(0f to Color(0xF2070B16), 0.34f to Color(0xBF070B16), 0.62f to Color(0x00070B16)),
@@ -195,11 +210,11 @@ private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int
             BasicText(item.titulo, style = TituloGrande.copy(letterSpacing = (-1).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             val meta = when (item) {
-                is ItemVideo -> buildString {
-                    append("${item.video.duracaoMin} min")
-                    item.video.episodio?.let { append(" · Episódio $it") }
-                }
-                is ItemSerie -> "Série · ${item.episodios.size} episódios"
+                is ItemVideo -> listOfNotNull(
+                    minutos.takeIf { it > 0 }?.let { "$it min" },
+                    item.video.episodio?.let { "Episódio $it" },
+                ).joinToString(" · ").ifEmpty { "Filme" }
+                is ItemSerie -> "Série · ${item.episodios.size} " + if (item.episodios.size == 1) "episódio" else "episódios"
             }
             BasicText(meta, style = texto(13.sp, FontWeight.Bold, Cores.TextoSuave))
             Spacer(Modifier.height(17.dp))

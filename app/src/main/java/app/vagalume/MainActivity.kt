@@ -10,14 +10,26 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import app.vagalume.sistema.Rede
 import app.vagalume.ui.AppVagalume
+import app.vagalume.ui.InfoPainel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repo = (application as VagalumeApp).repositorio
+        val app = application as VagalumeApp
+        val repo = app.repositorio
+        val infoPainel = {
+            val ip = Rede.enderecoLocal(app)
+            InfoPainel(
+                endereco = if (ip != null && app.portaPainel > 0) "$ip:${app.portaPainel}" else null,
+                codigo = app.seguranca.codigoAtual() ?: app.seguranca.novoCodigo(),
+                versao = BuildConfig.VERSION_NAME,
+                versaoNova = app.atualizador.nova,
+            )
+        }
         setContent {
-            TelaDeTV { AppVagalume(repo, aoSair = { finish() }) }
+            TelaDeTV { AppVagalume(repo, aoSair = { finish() }, infoPainel = infoPainel) }
         }
     }
 }

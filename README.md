@@ -5,7 +5,7 @@ App de vídeo da família para Fire TV Stick. Cara de streaming de verdade, cont
 - Roda inteiro na TV: sem nuvem, sem conta, sem anúncio próprio, sem rastreador.
 - Os vídeos não ficam no app: são links (YouTube pelo player oficial, ou link direto de arquivo MP4).
 
-> Fase atual: **3 — app navegável na TV**, com vídeos de teste da Blender Foundation.
+> Fase atual: **4 — painel dos pais no celular**.
 
 ## Instalar no Fire TV Stick (sem computador)
 
@@ -26,10 +26,41 @@ Só na primeira vez:
 
 O Vagalume aparece em **Seus apps e canais**. Para deixá-lo na tela inicial: em cima do ícone, aperte o botão de **menu (☰)** → **Mover**.
 
+## Painel dos pais (no celular)
+
+1. Com o Vagalume aberto na TV, aperte o botão **☰ (menu)** do controle. Aparece um QR code.
+2. Com o celular **no mesmo Wi-Fi da TV**, aponte a câmera para o QR e abra o link.
+3. Na primeira vez, crie um **PIN** (4 a 8 números). O celular fica lembrado por 30 dias.
+
+No painel dá para:
+
+- **Adicionar:** colar o link de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos.
+- **Vídeos:** editar nome, capa, categorias, série e episódio, quem pode ver; esconder sem apagar; apagar.
+- **Na TV:** escolher o destaque do topo e a ordem das fileiras (a TV mostra no máximo 5).
+- **Perfis:** nome, foto, ligar/desligar. Os nomes e fotos ficam só na TV.
+- **Mais:** atualizar o app, backup, apagar os vídeos de exemplo, trocar o PIN.
+
+O painel só funciona dentro de casa (mesmo Wi-Fi) e com o Vagalume aberto na TV. Nada fica exposto na internet.
+
+### Esqueci o PIN
+
+Aperte **☰** no controle da TV e leia o QR de novo. No celular, toque em **Esqueci o PIN** e crie outro.
+O código do QR (também escrito na tela da TV) prova que você está na frente da TV. Ele vale 15 minutos e uma vez só.
+Depois de 5 PINs errados seguidos, o painel espera um pouco antes de deixar tentar de novo.
+
+### Backup e restauração
+
+No painel: **Mais → Backup → Baixar** salva um arquivo `vagalume-backup.json` no celular (vídeos, séries, perfis, fotos e fileiras).
+Para restaurar (TV nova ou app reinstalado): **Mais → Backup → Restaurar** e escolha o arquivo. O que está na TV é trocado pelo backup.
+
 ## Atualizar
 
-Repita o passo 3 com o mesmo link: ele sempre baixa a versão mais nova, e o app é atualizado sem perder nada.
-(Na fase 6 o próprio app vai avisar quando tiver versão nova.)
+- **Pelo painel (o normal):** quando tiver versão nova, aparece em **Mais → Atualizar o app da TV**. Toque em **Atualizar** e confirme **Instalar** na TV com o controle.
+  Na primeira vez a TV pede uma permissão: **Configurações → Minha Fire TV → Opções do desenvolvedor → Instalar apps desconhecidos → Vagalume: ligado**.
+  Antes de instalar, o app confere se o arquivo foi assinado com a mesma chave (nada de versão falsa).
+- **Pelo Downloader (reserva):** repita o passo 3 com o mesmo link.
+
+Atualizar não apaga nada: vídeos, perfis e "continuar assistindo" ficam.
 
 ## Instalar pelo computador (reserva)
 
@@ -54,10 +85,15 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 | OK | abre a capa | pausa / continua |
 | ⏯ | abre a capa | pausa / continua |
 | Voltar | volta uma tela | sai do vídeo (guarda onde parou) |
+| ☰ (menu) | mostra o QR do painel dos pais | — |
 
 ## Para quem mexe no código
 
 - Kotlin + Jetpack Compose, Media3 (ExoPlayer) e `android-youtube-player` (YouTube IFrame oficial numa WebView).
+- Catálogo num arquivo JSON no próprio aparelho (`dados/Loja.kt`); progresso e favoritos em SharedPreferences.
+- Painel: servidor NanoHTTPD dentro do app (porta 8765), página em `app/src/main/assets/painel/` (HTML/CSS/JS sem bibliotecas).
+  Segurança em `painel/Seguranca.kt` e `painel/Painel.kt`; testes em `PainelTest.kt` (inclui "recusa sem PIN").
+- Testar o painel no computador: `./gradlew :app:testDebugUnitTest --tests '*PainelDemo*' -PpainelDemo=/tmp/demo` e abra `http://127.0.0.1:8790/#c=` + o código em `/tmp/demo/codigo.txt`. Para parar: crie o arquivo `/tmp/demo/parar`.
 - `minSdk 28` (Fire OS 7 / Android 9).
 - Testes: `./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true` — inclui fotos das telas em `app/build/telas/` e um teste que aperta 400 teclas aleatórias para garantir que o foco nunca some.
 - Publicar versão: mude o número no arquivo `VERSAO` (e escreva o que mudou em `NOVIDADES.md`). Ao chegar no `main`, o GitHub Actions gera o `vagalume.apk` assinado e cria a Release `vX.Y.Z`.

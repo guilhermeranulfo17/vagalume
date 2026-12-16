@@ -57,6 +57,48 @@ object Icones {
     val Lua = criar("lua", Traco("M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"))
     val Musica = criar("musica", Traco("M9 18V5l11-2v13", true), Traco("M6 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"), Traco("M17 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"))
 
+    // Ícones para as categorias do pai (os mesmos desenhos aparecem no painel do celular).
+    val Carro = criar(
+        "carro",
+        Traco("M2.5 14v-2.5l2.2-4.8c.3-.6.9-1 1.6-1h11.4c.7 0 1.3.4 1.6 1l2.2 4.8V14z"),
+        Traco("M4.7 17.2a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0"),
+        Traco("M14.7 17.2a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0"),
+    )
+    val Bola = criar(
+        "bola",
+        Traco("M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", true),
+        Traco("M12 3c-3.2 3-3.2 15 0 18M12 3c3.2 3 3.2 15 0 18M3 12h18", true),
+    )
+    val Foguete = criar(
+        "foguete",
+        Traco("M12 2.5c3 2 4.5 5.5 4.5 9.5v4h-9v-4c0-4 1.5-7.5 4.5-9.5z"),
+        Traco("M7.5 12.5l-3 3.2V19l3-1.5zM16.5 12.5l3 3.2V19l-3-1.5z"),
+        Traco("M10 17.5h4l-2 4.2z"),
+    )
+    val Flor = criar(
+        "flor",
+        Traco("M8.8 7a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0M8.8 17a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0"),
+        Traco("M3.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0M13.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0"),
+    )
+    val Peixe = criar(
+        "peixe",
+        Traco("M2.5 12c2.5-4 6-5.5 9.5-5.5 3.2 0 5.5 2.2 7 5.5-1.5 3.3-3.8 5.5-7 5.5-3.5 0-7-1.5-9.5-5.5z"),
+        Traco("M18 12l3.8-4v8z"),
+    )
+    val Sol = criar(
+        "sol",
+        Traco("M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0"),
+        Traco("M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7", true),
+    )
+    val Dino = criar(
+        "dino",
+        Traco("M3.5 20v-4c0-3 2-5 5-5h4V6c0-1.7 1.3-3 3-3h2c1.7 0 3 1.3 3 3v1.5h-4V12c0 3-1.5 5-3.5 6v2H10v-2H7.5v2z"),
+    )
+    val Pincel = criar(
+        "pincel",
+        Traco("M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.4 1.7-1.4H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3z"),
+    )
+
     /** Ícone de uma fileira a partir do nome guardado no catálogo. */
     fun porNome(nome: String): ImageVector = when (nome) {
         "continuar" -> Continuar
@@ -66,6 +108,14 @@ object Icones {
         "livro" -> Livro
         "musica" -> Musica
         "lua" -> Lua
+        "carro" -> Carro
+        "bola" -> Bola
+        "foguete" -> Foguete
+        "flor" -> Flor
+        "peixe" -> Peixe
+        "sol" -> Sol
+        "dino" -> Dino
+        "pincel" -> Pincel
         else -> Estrela
     }
 }

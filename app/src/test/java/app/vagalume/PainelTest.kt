@@ -1,0 +1,312 @@
+package app.vagalume
+
+import app.vagalume.dados.Formato
+import app.vagalume.dados.Loja
+import app.vagalume.dados.Repositorio
+import app.vagalume.painel.Link
+import app.vagalume.painel.Links
+import app.vagalume.painel.Painel
+import app.vagalume.painel.Seguranca
+import app.vagalume.painel.Youtube
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.file.Files
+
+/** Prova que o painel recusa quem não tem PIN e que o cadastro pelo celular chega na TV. */
+@RunWith(RobolectricTestRunner::class)
+class PainelTest {
+
+    private lateinit var pasta: File
+    private lateinit var loja: Loja
+    private lateinit var seg: Seguranca
+    private lateinit var painel: Painel
+    private var agora = 1_800_000_000_000L
+    private var porta = 0
+
+    /** YouTube de mentira: os testes não dependem da internet. */
+    private class YoutubeFalso : Youtube() {
+        override fun video(id: String) = when (id) {
+            "bloqueado00" -> Info("", "", "https://i.ytimg.com/vi/$id/hqdefault.jpg", Status.NAO_INCORPORA)
+            "naoexiste00" -> Info("", "", "", Status.NAO_ACHOU)
+            else -> Info("Vídeo $id (Official Video) #kids", "Canal", "https://i.ytimg.com/vi/$id/maxresdefault.jpg", Status.OK)
+        }
+        override fun playlist(id: String) = Info("Lista $id", "Canal", "https://i.ytimg.com/vi/x/hqdefault.jpg", Status.OK)
+    }
+
+    @Before fun ligar() {
+        pasta = Files.createTempDirectory("painel").toFile()
+        val semente = File("src/main/assets/teste/catalogo.json").readText()
+        loja = Loja(File(pasta, "catalogo.json")) { Repositorio.marcarTeste(Formato.ler(semente)) }
+        seg = Seguranca(File(pasta, "seguranca.json")) { agora }
+        painel = Painel(0, loja, seg, YoutubeFalso(), File(pasta, "imagens"), "9.9.9", { nome ->
+            File("src/main/assets/$nome").takeIf { it.isFile }?.inputStream()
+        }, relogio = { agora })
+        painel.start(5000, false)
+        porta = painel.listeningPort
+    }
+
+    @After fun desligar() { painel.stop(); pasta.deleteRecursively() }
+
+    private class Resp(val codigo: Int, val corpo: String, val cookie: String?) {
+        val json: JSONObject get() = JSONObject(corpo)
+    }
+
+    private fun pedir(
+        metodo: String, caminho: String, corpo: String? = null, cookie: String? = null,
+        cabecalhoApp: Boolean = true,
+    ): Resp {
+        val c = URL("http://127.0.0.1:$porta$caminho").openConnection() as HttpURLConnection
+        c.requestMethod = metodo
+        if (cabecalhoApp) c.setRequestProperty("X-Vagalume", "1")
+        if (cookie != null) c.setRequestProperty("Cookie", "${Painel.COOKIE}=$cookie")
+        if (corpo != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(corpo.toByteArray()) }
+        }
+        val codigo = c.responseCode
+        val texto = (if (codigo < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        val cookie2 = c.headerFields["Set-Cookie"]?.firstOrNull()?.substringAfter("=")?.substringBefore(";")
+        return Resp(codigo, texto, cookie2)
+    }
+
+    private fun criarPinEEntrar(pin: String = "4321"): String {
+        val codigo = seg.novoCodigo()
+        val r = pedir("POST", "/api/pin", """{"pin":"$pin","codigo":"$codigo"}""")
+        assertEquals(200, r.codigo)
+        return r.cookie!!
+    }
+
+    // ------------------------------------------------------------ segurança
+
+    @Test fun semPinNadaDeDados() {
+        for (caminho in listOf("/api/tudo", "/api/backup", "/img/x.jpg", "/asset/teste/perfil-1.webp", "/api/atualizacao")) {
+            assertEquals(caminho, 401, pedir("GET", caminho).codigo)
+        }
+        assertEquals(401, pedir("POST", "/api/videos", """{"titulo":"x","fonte":"YOUTUBE","endereco":"abcdefghijk"}""").codigo)
+        assertEquals(401, pedir("DELETE", "/api/videos/spring").codigo)
+        assertEquals(5, loja.catalogo.videos.size)
+    }
+
+    @Test fun sessaoInventadaNaoEntra() {
+        criarPinEEntrar()
+        assertEquals(401, pedir("GET", "/api/tudo", cookie = "a".repeat(64)).codigo)
+    }
+
+    @Test fun primeiroPinPrecisaDoCodigoDoQr() {
+        assertEquals(401, pedir("POST", "/api/pin", """{"pin":"1234","codigo":"ERRADO"}""").codigo)
+        assertEquals(401, pedir("POST", "/api/pin", """{"pin":"1234"}""").codigo)
+        assertFalse(seg.temPin)
+        val cookie = criarPinEEntrar("1234")
+        assertTrue(seg.temPin)
+        assertEquals(200, pedir("GET", "/api/tudo", cookie = cookie).codigo)
+    }
+
+    @Test fun codigoDoQrValeUmaVezSo() {
+        val codigo = seg.novoCodigo()
+        assertEquals(200, pedir("POST", "/api/pin", """{"pin":"1234","codigo":"$codigo"}""").codigo)
+        assertEquals(401, pedir("POST", "/api/pin", """{"pin":"9999","codigo":"$codigo"}""").codigo)
+    }
+
+    @Test fun codigoDoQrVence() {
+        val codigo = seg.novoCodigo()
+        agora += 16 * 60_000L
+        assertEquals(401, pedir("POST", "/api/pin", """{"pin":"1234","codigo":"$codigo"}""").codigo)
+    }
+
+    @Test fun pinErradoBloqueiaDepoisDeCincoTentativas() {
+        criarPinEEntrar("4321")
+        repeat(4) { assertEquals(401, pedir("POST", "/api/entrar", """{"pin":"0000"}""").codigo) }
+        val quinta = pedir("POST", "/api/entrar", """{"pin":"0000"}""")
+        assertTrue(quinta.json.getInt("esperaSeg") > 0)
+        // Bloqueado: nem o PIN certo entra.
+        assertEquals(401, pedir("POST", "/api/entrar", """{"pin":"4321"}""").codigo)
+        agora += 31_000
+        val certo = pedir("POST", "/api/entrar", """{"pin":"4321"}""")
+        assertEquals(200, certo.codigo)
+        assertNotNull(certo.cookie)
+    }
+
+    @Test fun bloqueioContinuaDepoisDeReiniciar() {
+        criarPinEEntrar("4321")
+        repeat(5) { pedir("POST", "/api/entrar", """{"pin":"0000"}""") }
+        val depois = Seguranca(File(pasta, "seguranca.json")) { agora }
+        assertTrue(depois.esperaSeg() > 0)
+    }
+
+    @Test fun pinNaoFicaGuardadoEmTexto() {
+        criarPinEEntrar("80234")
+        val arquivo = File(pasta, "seguranca.json").readText()
+        assertFalse(arquivo.contains("80234"))
+    }
+
+    @Test fun sairDesligaASessao() {
+        val cookie = criarPinEEntrar()
+        assertEquals(200, pedir("POST", "/api/sair", cookie = cookie).codigo)
+        assertEquals(401, pedir("GET", "/api/tudo", cookie = cookie).codigo)
+    }
+
+    @Test fun pedidoSemCabecalhoDoAppERecusado() {
+        val cookie = criarPinEEntrar()
+        val r = pedir("POST", "/api/videos", """{"titulo":"x","fonte":"YOUTUBE","endereco":"abcdefghijk"}""", cookie = cookie, cabecalhoApp = false)
+        assertEquals(403, r.codigo)
+    }
+
+    /** Pedido "cru" para poder trocar o cabeçalho Host (o Java não deixa de outro jeito). */
+    private fun statusComHost(host: String): Int = java.net.Socket("127.0.0.1", porta).use { s ->
+        s.getOutputStream().write("GET /api/estado HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray())
+        s.getInputStream().bufferedReader().readLine().split(' ')[1].toInt()
+    }
+
+    @Test fun enderecoComNomeDeSiteERecusado() {
+        assertEquals(403, statusComHost("golpe.exemplo.com"))
+        assertEquals(403, statusComHost("golpe.exemplo.com:8765"))
+        assertEquals(200, statusComHost("192.168.0.10:8765"))
+    }
+
+    @Test fun soAceitaRedeDeCasa() {
+        assertTrue(Painel.origemLocal("192.168.1.20"))
+        assertTrue(Painel.origemLocal("10.0.0.5"))
+        assertTrue(Painel.origemLocal("172.20.1.1"))
+        assertTrue(Painel.origemLocal("127.0.0.1"))
+        assertTrue(Painel.origemLocal("::ffff:192.168.0.3"))
+        assertFalse(Painel.origemLocal("8.8.8.8"))
+        assertFalse(Painel.origemLocal("200.147.3.4"))
+        assertFalse(Painel.origemLocal(null))
+    }
+
+    @Test fun arquivoForaDaPastaNaoSai() {
+        val cookie = criarPinEEntrar()
+        assertEquals(404, pedir("GET", "/img/..%2Fseguranca.json", cookie = cookie).codigo)
+        assertEquals(404, pedir("GET", "/asset/teste/..%2F..%2FAndroidManifest.xml", cookie = cookie).codigo)
+        assertEquals(404, pedir("GET", "/../seguranca.json").codigo)
+    }
+
+    @Test fun paginaAbreSemPin() {
+        val r = pedir("GET", "/")
+        assertEquals(200, r.codigo)
+        assertTrue(r.corpo.contains("<html"))
+    }
+
+    // ------------------------------------------------------------ cadastro
+
+    @Test fun cadastrarVideoPeloCelularApareceNaTv() {
+        val cookie = criarPinEEntrar()
+        val link = pedir("POST", "/api/link", """{"url":"https://youtu.be/dQw4w9WgXcQ?si=abc"}""", cookie = cookie).json
+        assertEquals("video", link.getString("tipo"))
+        assertEquals("Vídeo dQw4w9WgXcQ", link.getString("titulo")) // sem "(Official Video)" e sem #hashtag
+        val corpo = JSONObject().put("titulo", link.getString("titulo")).put("fonte", "YOUTUBE").put("endereco", link.getString("id"))
+            .put("capa", link.getString("capa")).put("categorias", org.json.JSONArray(listOf("bichos"))).toString()
+        val r = pedir("POST", "/api/videos", corpo, cookie = cookie)
+        assertEquals(200, r.codigo)
+        val v = loja.catalogo.video(r.json.getString("id"))!!
+        assertEquals("dQw4w9WgXcQ", v.endereco)
+        assertEquals(listOf("bichos"), v.categorias)
+        assertTrue(v.publicado)
+    }
+
+    @Test fun avisaVideoQueNaoDeixaTocarForaDoYoutube() {
+        val cookie = criarPinEEntrar()
+        val link = pedir("POST", "/api/link", """{"url":"https://www.youtube.com/watch?v=bloqueado00"}""", cookie = cookie).json
+        assertFalse(link.getBoolean("incorporavel"))
+        val sumiu = pedir("POST", "/api/link", """{"url":"https://www.youtube.com/watch?v=naoexiste00"}""", cookie = cookie).json
+        assertEquals("erro", sumiu.getString("tipo"))
+    }
+
+    @Test fun playlistViraSerieComEpisodiosEmOrdem() {
+        val cookie = criarPinEEntrar()
+        val ids = listOf("aaaaaaaaaa1", "aaaaaaaaaa2", "aaaaaaaaaa3")
+        val corpo = JSONObject().put("novaSerie", JSONObject().put("titulo", "Minha série").put("capa", "https://i.ytimg.com/vi/x/hqdefault.jpg"))
+            .put("fonte", "YOUTUBE").put("categorias", org.json.JSONArray(listOf("historias")))
+            .put("videos", org.json.JSONArray(ids.mapIndexed { i, id ->
+                JSONObject().put("titulo", "Ep $i").put("endereco", id).put("capa", "https://i.ytimg.com/vi/$id/hqdefault.jpg")
+            })).toString()
+        val r = pedir("POST", "/api/videos/lote", corpo, cookie = cookie)
+        assertEquals(200, r.codigo)
+        assertEquals(3, r.json.getInt("criados"))
+        val serie = loja.catalogo.series.first { it.titulo == "Minha série" }
+        assertEquals(ids, loja.catalogo.episodios(serie.id).map { it.endereco })
+        assertEquals(listOf(1, 2, 3), loja.catalogo.episodios(serie.id).map { it.episodio })
+    }
+
+    @Test fun recusaDadosEstranhos() {
+        val cookie = criarPinEEntrar()
+        assertEquals(400, pedir("POST", "/api/videos", """{"titulo":"x","fonte":"ARQUIVO","endereco":"http://inseguro/x.mp4"}""", cookie = cookie).codigo)
+        assertEquals(400, pedir("POST", "/api/videos", """{"titulo":"x","fonte":"YOUTUBE","endereco":"<script>"}""", cookie = cookie).codigo)
+        assertEquals(400, pedir("POST", "/api/videos", """{"titulo":"x","fonte":"YOUTUBE","endereco":"abcdefghijk","capa":"javascript:alert(1)"}""", cookie = cookie).codigo)
+        assertEquals(400, pedir("POST", "/api/videos", """{"titulo":"","fonte":"YOUTUBE","endereco":"abcdefghijk"}""", cookie = cookie).codigo)
+        assertEquals(5, loja.catalogo.videos.size)
+    }
+
+    @Test fun fotoEnviadaFicaNaTvESoAbreComPin() {
+        val cookie = criarPinEEntrar()
+        val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(100)
+        val c = URL("http://127.0.0.1:$porta/api/imagem").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("X-Vagalume", "1"); c.setRequestProperty("Cookie", "${Painel.COOKIE}=$cookie")
+        c.setRequestProperty("Content-Type", "image/jpeg")
+        c.outputStream.use { it.write(jpg) }
+        val r = JSONObject(c.inputStream.bufferedReader().readText())
+        val url = r.getString("url")
+        assertEquals(200, pedir("GET", url, cookie = cookie).codigo)
+        assertEquals(401, pedir("GET", url).codigo)
+        // Arquivo que não é foto é recusado.
+        val c2 = URL("http://127.0.0.1:$porta/api/imagem").openConnection() as HttpURLConnection
+        c2.requestMethod = "POST"; c2.doOutput = true
+        c2.setRequestProperty("X-Vagalume", "1"); c2.setRequestProperty("Cookie", "${Painel.COOKIE}=$cookie")
+        c2.outputStream.use { it.write("<html>".toByteArray()) }
+        assertEquals(400, c2.responseCode)
+    }
+
+    @Test fun backupEVoltaIgual() {
+        val cookie = criarPinEEntrar()
+        val backup = pedir("GET", "/api/backup", cookie = cookie)
+        assertEquals(200, backup.codigo)
+        pedir("POST", "/api/testes", cookie = cookie)
+        assertEquals(0, loja.catalogo.videos.size)
+        assertEquals(200, pedir("POST", "/api/backup", backup.corpo, cookie = cookie).codigo)
+        assertEquals(5, loja.catalogo.videos.size)
+    }
+
+    @Test fun naoDeixaDesligarTodosOsPerfis() {
+        val cookie = criarPinEEntrar()
+        assertEquals(400, pedir("PUT", "/api/perfis/p1", """{"ativo":false}""", cookie = cookie).codigo)
+    }
+
+    @Test fun ordemDasFileirasEDestaque() {
+        val cookie = criarPinEEntrar()
+        pedir("PUT", "/api/fileiras", """{"fileiras":[{"id":"c:historias"},{"id":"novidades","ligada":false}]}""", cookie = cookie)
+        val ordem = loja.catalogo.ordemFileiras()
+        assertEquals("c:historias", ordem.first().id)
+        assertFalse(ordem.first { it.id == "novidades" }.ligada)
+        assertEquals(200, pedir("PUT", "/api/destaque", """{"chave":"v:spring"}""", cookie = cookie).codigo)
+        assertEquals("v:spring", loja.catalogo.destaque)
+        assertEquals(400, pedir("PUT", "/api/destaque", """{"chave":"v:naoexiste"}""", cookie = cookie).codigo)
+    }
+
+    // ------------------------------------------------------------ links
+
+    @Test fun entendeOsJeitosDeColarLink() {
+        assertEquals(Link.VideoYoutube("dQw4w9WgXcQ"), Links.entender("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s"))
+        assertEquals(Link.VideoYoutube("dQw4w9WgXcQ"), Links.entender("youtu.be/dQw4w9WgXcQ"))
+        assertEquals(Link.VideoYoutube("dQw4w9WgXcQ"), Links.entender("https://m.youtube.com/shorts/dQw4w9WgXcQ"))
+        assertEquals(Link.VideoYoutube("dQw4w9WgXcQ"), Links.entender("Olha esse vídeo! https://youtu.be/dQw4w9WgXcQ"))
+        assertEquals(Link.VideoYoutube("dQw4w9WgXcQ", "PL6B3937A5D230E335"), Links.entender("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL6B3937A5D230E335"))
+        assertEquals(Link.PlaylistYoutube("PL6B3937A5D230E335"), Links.entender("https://youtube.com/playlist?list=PL6B3937A5D230E335&si=x"))
+        assertEquals(Link.Arquivo("https://exemplo.org/filmes/meu_filme-720p.mp4"), Links.entender("https://exemplo.org/filmes/meu_filme-720p.mp4"))
+        assertTrue(Links.entender("http://exemplo.org/a.mp4") is Link.Invalido)
+        assertTrue(Links.entender("") is Link.Invalido)
+        assertEquals("Meu filme", Links.tituloDoArquivo("https://exemplo.org/filmes/meu_filme-720p.mp4"))
+    }
+}

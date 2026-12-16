@@ -33,7 +33,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
+import java.io.File
 
 /** Brilho amarelo em volta do que está selecionado (visível de longe). */
 fun Modifier.brilho(ativo: Boolean, forma: androidx.compose.ui.graphics.Shape): Modifier =
@@ -41,7 +45,18 @@ fun Modifier.brilho(ativo: Boolean, forma: androidx.compose.ui.graphics.Shape): 
 
 @Composable
 fun Imagem(endereco: String, modifier: Modifier = Modifier) {
-    AsyncImage(model = endereco, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    if (endereco.isBlank()) return
+    val context = LocalContext.current
+    val modelo = remember(endereco) { Imagens.resolver(context, endereco) }
+    AsyncImage(model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+/** Imagens enviadas pelo painel ficam numa pasta do app: "imagem:nome.jpg". */
+object Imagens {
+    const val PREFIXO = "imagem:"
+    fun pasta(context: Context) = File(context.filesDir, "imagens")
+    fun resolver(context: Context, endereco: String): Any =
+        if (endereco.startsWith(PREFIXO)) File(pasta(context), endereco.removePrefix(PREFIXO).substringAfterLast('/')) else endereco
 }
 
 /** Uma capa 16:9. Selecionada: cresce, ganha contorno amarelo e brilho. */
@@ -66,7 +81,7 @@ fun Capa(
             .clip(forma)
             .background(Cores.NavyEscuro),
     ) {
-        Imagem(imagem, Modifier.fillMaxSize())
+        if (imagem.isBlank()) CapaSemImagem(nome ?: "", Modifier.fillMaxSize()) else Imagem(imagem, Modifier.fillMaxSize())
         if (nome != null) {
             Box(
                 Modifier.fillMaxWidth().height(altura * 0.5f).align(Alignment.BottomStart)
@@ -92,6 +107,20 @@ fun Capa(
         if (selecionada) Box(Modifier.fillMaxSize().border(3.5.dp, Cores.Vagalume, forma))
     }
 }
+
+/** Vídeo sem capa: fundo com degradê e um vagalume, nunca um buraco preto. */
+@Composable
+fun CapaSemImagem(nome: String, modifier: Modifier = Modifier) {
+    val tom = remember(nome) { TONS[(nome.hashCode() and 0x7fffffff) % TONS.size] }
+    Box(modifier.background(Brush.linearGradient(listOf(tom, Cores.NavyEscuro))), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(18.dp).shadow(14.dp, CircleShape, ambientColor = Cores.Vagalume, spotColor = Cores.Vagalume)
+                .clip(CircleShape).background(Cores.Vagalume),
+        )
+    }
+}
+
+private val TONS = listOf(Color(0xFF2A3F7A), Color(0xFF4A2F6E), Color(0xFF1F5A63), Color(0xFF6B3A3A), Color(0xFF3B5A2E))
 
 /** Botão em forma de pílula. Selecionado fica amarelo com brilho. */
 @Composable

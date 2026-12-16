@@ -136,7 +136,9 @@ Um único app Android no Fire Stick faz tudo:
 
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
-- Fase 3 (App navegável): **v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026)**, link curto `is.gd/vagalumetv`. Secrets da chave de assinatura criados pelo dono (16/12/2026). APK por GitHub Release (arquivo `VERSAO` = 0.3.0; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Vídeos de teste na Release `videos-teste`.
+- Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
+- Fase 4 (Painel): **v0.4.0 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel).
+- Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
 
@@ -164,6 +166,13 @@ Um único app Android no Fire Stick faz tudo:
 9. **Foco:** cada tela tem um único ponto de foco (`Modifier.controleRemoto`) e o item selecionado é estado desenhado. Isso garante que o foco nunca some. Não usar foco nativo por item.
 10. **Tela fixa de 960x540 dp** (`TelaDeTV` ajusta a densidade): medidas em dp = pixels do desenho ÷ 2.
 11. **compileSdk 37.2** (exigido pelo Coil 3.7), `targetSdk 36`, `minSdk 28`. Build local precisa de `dl.google.com` liberado (ambiente "vagalume").
+
+12. **Dados num arquivo JSON** no aparelho (`Loja`), não Room: catálogo pequeno (centenas de itens), grava inteiro de forma atômica com cópia anterior. Menos dependências e mais simples de fazer backup.
+13. **Painel:** NanoHTTPD na porta 8765 (tenta até 8770) enquanto o app estiver aberto. Botão ☰ do controle abre o QR (`http://IP:porta/#c=CÓDIGO`). Criar/trocar PIN esquecido exige o código do QR (15 min, uso único). PIN com PBKDF2, bloqueio progressivo após 5 erros, cookie HttpOnly SameSite=Strict de 30 dias, cabeçalho `X-Vagalume` obrigatório nas mudanças, só IPs da rede local e Host numérico.
+14. **Playlist do YouTube** é lida no navegador do celular pela IFrame API oficial (`getPlaylist`), sem chave de API; nome e capa de cada vídeo pelo oEmbed (feito pela TV).
+15. **Atualização:** a TV consulta a Release mais nova no GitHub (ao abrir e a cada 6 h); o pai instala pelo painel; o app confere a assinatura antes de abrir o instalador. Precisa da permissão "Instalar apps desconhecidos" para o Vagalume (uma vez).
+16. **Áudio do título gravado pelo pai** fica para a fase 6, junto com a fala dos títulos (navegador em http não deixa gravar microfone; vai por arquivo).
+17. Ambiente "vagalume" também libera `www.youtube.com`, `i.ytimg.com`, `s.ytimg.com` para testar o painel aqui.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

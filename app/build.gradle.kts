@@ -75,6 +75,8 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     implementation(libs.youtube.player)
+    implementation(libs.nanohttpd)
+    implementation(libs.qrcodegen)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
@@ -83,4 +85,13 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Para testar o painel de verdade no computador: ./gradlew testDebugUnitTest --tests '*PainelDemo*' -PpainelDemo=1
+tasks.withType<Test>().configureEach {
+    val demo = providers.gradleProperty("painelDemo").orNull
+    if (demo != null) {
+        systemProperty("painel.demo", demo)
+        outputs.upToDateWhen { false }
+    }
 }
