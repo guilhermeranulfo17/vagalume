@@ -17,10 +17,11 @@ Só na primeira vez:
 3. Abra o **Downloader**, no campo de endereço digite o link de instalação e aperte **Go**:
 
    ```
-   https://github.com/guilhermeranulfo17/vagalume/releases/latest/download/vagalume.apk
+   is.gd/vagalumetv
    ```
 
-   Dica: crie um link curto no celular (ex.: tinyurl.com) apontando para esse endereço e digite só o curto na TV.
+   Esse link curto leva sempre à versão mais nova. Endereço completo, se um dia o curto não funcionar:
+   `https://github.com/guilhermeranulfo17/vagalume/releases/latest/download/vagalume.apk`
 4. Quando terminar de baixar, escolha **Instalar** e depois **Abrir**. Pode apagar o arquivo baixado quando o Downloader perguntar.
 
 O Vagalume aparece em **Seus apps e canais**. Para deixá-lo na tela inicial: em cima do ícone, aperte o botão de **menu (☰)** → **Mover**.
