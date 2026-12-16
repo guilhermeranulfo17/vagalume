@@ -136,7 +136,7 @@ Um único app Android no Fire Stick faz tudo:
 
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
-- Fase 3 (App navegável): **em teste no aparelho do dono**. APK por GitHub Release (tag `v0.3.0`). Vídeos de teste na Release `videos-teste`.
+- Fase 3 (App navegável): **em teste no aparelho do dono**. APK por GitHub Release (arquivo `VERSAO` = 0.3.0; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
 

@@ -2,10 +2,11 @@ name: Vídeos de teste
 
 # Converte dois filmes abertos da Blender (Creative Commons Attribution) para 720p H.264,
 # formato que o Fire TV Stick toca bem, e publica como Release "videos-teste".
-# Roda quando a tag "videos-teste" é enviada.
+# Roda quando este arquivo muda no main (e só se a Release ainda não existir).
 on:
   push:
-    tags: ['videos-teste']
+    branches: [main]
+    paths: ['.github/workflows/videos-teste.yml']
 
 permissions:
   contents: write
@@ -14,10 +15,23 @@ jobs:
   videos:
     runs-on: ubuntu-latest
     steps:
+      - name: Já existe?
+        id: existe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view videos-teste --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "sim=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sim=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: ffmpeg
+        if: steps.existe.outputs.sim != 'true'
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
 
       - name: Baixar originais (download.blender.org)
+        if: steps.existe.outputs.sim != 'true'
         run: |
           curl -fsSL -o bbb.zip https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4.zip
           curl -fsSL -o cam.zip https://download.blender.org/demo/movies/caminandes_gran_dillama.mp4.zip
@@ -26,6 +40,7 @@ jobs:
           unzip -j -o cam.zip '*.mp4' -d cam
 
       - name: Converter para 720p
+        if: steps.existe.outputs.sim != 'true'
         run: |
           conv() {
             ffmpeg -nostdin -y -i "$1" -map 0:v:0 -map 0:a:0 \
@@ -37,10 +52,11 @@ jobs:
           ls -la *.mp4
 
       - name: Publicar
+        if: steps.existe.outputs.sim != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create videos-teste big-buck-bunny-720p.mp4 caminandes-gran-dillama-720p.mp4 \
-            --repo "${{ github.repository }}" --prerelease --latest=false \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --latest=false \
             --title "Vídeos de teste (Blender Foundation, CC BY)" \
             --notes "Big Buck Bunny (2008, CC BY 3.0) e Caminandes: Gran Dillama (2013, CC BY). © Blender Foundation | studio.blender.org. Convertidos para 720p H.264 só para testar o app."

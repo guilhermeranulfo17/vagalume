@@ -59,7 +59,7 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 - Kotlin + Jetpack Compose, Media3 (ExoPlayer) e `android-youtube-player` (YouTube IFrame oficial numa WebView).
 - `minSdk 28` (Fire OS 7 / Android 9).
 - Testes: `./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true` — inclui fotos das telas em `app/build/telas/` e um teste que aperta 400 teclas aleatórias para garantir que o foco nunca some.
-- Publicar versão: crie uma tag `vX.Y.Z` e envie. O GitHub Actions gera o `vagalume.apk` assinado e cria a Release.
+- Publicar versão: mude o número no arquivo `VERSAO` (e escreva o que mudou em `NOVIDADES.md`). Ao chegar no `main`, o GitHub Actions gera o `vagalume.apk` assinado e cria a Release `vX.Y.Z`.
 
 ### Chave de assinatura (uma vez só)
 
