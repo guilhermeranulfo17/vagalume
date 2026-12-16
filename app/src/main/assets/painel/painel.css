@@ -289,3 +289,13 @@ img.mini { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; bor
 .lista-eps.arrumar li .vazio { width: 78px; aspect-ratio: 16 / 9; border-radius: 8px; flex: none; background: var(--navy-escuro); }
 .dica.original { margin: -6px 0 14px; font-size: 13px; }
 .dica.original i { color: var(--texto, #F3F5FA); font-style: normal; }
+
+/* hora de brincar */
+.vistos.pai .sem { display: grid; place-items: center; color: var(--vagalume, #FFE27A); }
+.vistos.pai .sem svg { width: 20px; height: 20px; }
+.vistos.pai small.ruim { color: #ff9b8a; }
+.icone-btn { background: none; border: 0; color: inherit; padding: 6px; border-radius: 10px; }
+.icone-btn svg { width: 20px; height: 20px; }
+.vagalumes { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; color: var(--vagalume, #FFE27A); }
+.vagalumes svg { width: 18px; height: 18px; }
+.caixa > h3 { font-size: 14px; color: var(--suave); margin: 18px 0 8px; }

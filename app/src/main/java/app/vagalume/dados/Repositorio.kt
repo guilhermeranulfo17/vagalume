@@ -51,9 +51,52 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
     }
 
     /** Soma tempo assistido (o player chama a cada poucos segundos, sem redesenhar o app). */
-    fun somarTempo(perfil: String, videoId: String, seg: Int) = uso.somar(perfil, videoId, seg)
+    fun somarTempo(perfil: String, videoId: String, seg: Int) {
+        uso.somar(perfil, videoId, seg)
+        uso.somarSeguido(perfil, seg, HoraDeBrincar.folgaMs(catalogo.brincar))
+    }
 
     fun darMaisTempo(perfil: String, minutos: Int) { uso.darMais(perfil, minutos); versao++ }
+
+    // ------------------------------------------------------------ Hora de brincar
+
+    /** Pasta dos vídeos do pai (só na TV). Nula nos testes que não usam. */
+    var pastaPai: File? = null
+
+    /** O painel pediu para testar a Hora de brincar na TV agora (aumenta a cada pedido). */
+    var testeBrincar by mutableIntStateOf(0)
+        private set
+
+    fun pedirTesteBrincar() { testeBrincar++ }
+
+    fun arquivoPai(v: VideoPai): File? = pastaPai?.let { File(it, v.arquivo) }?.takeIf { it.isFile }
+
+    /** Vídeos do pai cujo arquivo está mesmo na TV (o backup não leva os arquivos). */
+    fun videosPai(): List<VideoPai> = catalogo.brincar.videos.filter { arquivoPai(it) != null }
+
+    fun precisaBrincar(perfil: Perfil): Boolean =
+        HoraDeBrincar.precisa(catalogo.brincar, uso.seguidoSeg(perfil.id, HoraDeBrincar.folgaMs(catalogo.brincar)))
+
+    /**
+     * Quanto falta da pausa (ms; zero ou menos = acabou e falta comemorar). Nulo = sem pausa.
+     * Nunca mais que a pausa inteira: se o relógio da TV voltar para trás, ela não fica presa.
+     */
+    fun pausaRestanteMs(perfil: Perfil, agora: Long = System.currentTimeMillis()): Long? =
+        uso.pausaAte(perfil.id).takeIf { it > 0 }?.let { (it - agora).coerceAtMost(catalogo.brincar.brincarMin * 60_000L) }
+
+    fun comecarPausa(perfil: Perfil, agora: Long = System.currentTimeMillis()) {
+        uso.comecarPausa(perfil.id, agora + catalogo.brincar.brincarMin * 60_000L)
+        versao++
+    }
+
+    fun terminarPausa(perfil: Perfil, ganhou: Boolean) { uso.terminarPausa(perfil.id, ganhou); versao++ }
+
+    fun vagalumes(perfil: String) = uso.vagalumes(perfil)
+
+    fun sortearVideoPai(perfil: Perfil): VideoPai? =
+        HoraDeBrincar.sortear(videosPai(), uso.ultimoVideoPai(perfil.id))?.also { uso.marcarVideoPai(perfil.id, it.id) }
+
+    fun videoPaiDoFim(): VideoPai? = HoraDeBrincar.videoDoFim(videosPai())
 
     // ------------------------------------------------------------ recomendações
 

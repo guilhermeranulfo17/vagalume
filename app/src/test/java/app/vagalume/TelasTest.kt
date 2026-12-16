@@ -316,4 +316,18 @@ class TelasTest {
         regra.onNodeWithText("Áudio: Português").assertExists()
         foto("25-pausa-legenda-audio")
     }
+
+    /** Hora de brincar: pote enchendo (sem números) e a comemoração com a coleção de vagalumes. */
+    @Test fun horaDeBrincarPote() {
+        regra.setContent { TelaDeTV { app.vagalume.ui.PoteParaTeste(0.6f) } }
+        esperar(500)
+        foto("26-brincar-pote")
+    }
+
+    @Test fun horaDeBrincarPodeVoltar() {
+        regra.setContent { TelaDeTV { app.vagalume.ui.ComemorarParaTeste(4) } }
+        esperar(500)
+        regra.onNodeWithText("Pode voltar!").assertExists()
+        foto("27-brincar-pode-voltar")
+    }
 }

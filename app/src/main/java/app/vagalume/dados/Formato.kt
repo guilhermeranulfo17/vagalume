@@ -21,7 +21,26 @@ object Formato {
         put("nome", c.nome ?: JSONObject.NULL)
         put("falar", c.falar)
         put("autoplay", c.autoplay)
+        put("brincar", brincarJson(c.brincar))
     }
+
+    fun brincarJson(b: Brincar) = JSONObject().put("ligado", b.ligado).put("assistirMin", b.assistirMin).put("brincarMin", b.brincarMin)
+        .put("videos", JSONArray(b.videos.map { v ->
+            JSONObject().put("id", v.id).put("titulo", v.titulo).put("arquivo", v.arquivo).put("duracaoSeg", v.duracaoSeg)
+                .put("fim", v.fim).put("adicionadoEm", v.adicionadoEm)
+        }))
+
+    fun lerBrincar(o: JSONObject?): Brincar = if (o == null) Brincar() else Brincar(
+        ligado = o.optBoolean("ligado", false),
+        assistirMin = o.optInt("assistirMin", 30).coerceIn(5, 180),
+        brincarMin = o.optInt("brincarMin", 15).coerceIn(1, 60),
+        videos = o.optJSONArray("videos").objetos().mapNotNull { v ->
+            val arquivo = v.optString("arquivo")
+            // Só nome simples de arquivo (nada de caminho): o arquivo fica na pasta do app.
+            if (!Regex("^[a-z0-9]{4,40}\\.(mp4|mov|m4v)$").matches(arquivo)) null
+            else VideoPai(v.getString("id"), v.optString("titulo").take(60), arquivo, v.optInt("duracaoSeg").coerceIn(0, 600), v.optBoolean("fim"), v.optLong("adicionadoEm"))
+        },
+    )
 
     fun perfilJson(p: Perfil) = JSONObject().put("id", p.id).put("nome", p.nome).put("foto", p.foto).put("ativo", p.ativo)
         .put("limiteMin", p.limiteMin ?: JSONObject.NULL).put("inicioMin", p.inicioMin ?: JSONObject.NULL)
@@ -48,6 +67,7 @@ object Formato {
         nome = raiz.textoOuNulo("nome")?.trim()?.take(Formato.MAX_NOME)?.ifBlank { null },
         falar = raiz.optBoolean("falar", true),
         autoplay = raiz.optBoolean("autoplay", true),
+        brincar = lerBrincar(raiz.optJSONObject("brincar")),
     )
 
     fun lerPerfil(o: JSONObject) = Perfil(

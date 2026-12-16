@@ -492,4 +492,88 @@ class PainelTest {
         assertEquals(3, r.json.getInt("criados"))
         assertTrue(loja.catalogo.videos.filter { it.endereco.startsWith("https://archive.org/download/colecao/") }.all { it.fonte == app.vagalume.dados.Fonte.ARQUIVO })
     }
+
+    // ------------------------------------------------------------ fase 5b: hora de brincar
+
+    private fun painelComPai(): Pair<File, () -> Int> {
+        val pai = File(pasta, "pai")
+        var testes = 0
+        painel.stop()
+        painel = Painel(0, loja, seg, YoutubeFalso(), File(pasta, "imagens"), "9.9.9", { null }, relogio = { agora },
+            pastaPai = pai, testarBrincar = { testes++ })
+        painel.start(5000, false)
+        porta = painel.listeningPort
+        return pai to { testes }
+    }
+
+    private fun enviar(bytes: ByteArray, consulta: String, cookie: String?): Resp {
+        val c = URL("http://127.0.0.1:$porta/api/pai$consulta").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.setRequestProperty("X-Vagalume", "1")
+        if (cookie != null) c.setRequestProperty("Cookie", "${Painel.COOKIE}=$cookie")
+        c.setRequestProperty("Content-Type", "video/mp4")
+        c.doOutput = true
+        c.setFixedLengthStreamingMode(bytes.size)
+        c.outputStream.use { it.write(bytes) }
+        val codigo = c.responseCode
+        val texto = (if (codigo < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        return Resp(codigo, texto, null)
+    }
+
+    /** Começo de um MP4 de verdade ("ftyp") seguido de lixo: a TV só confere a assinatura. */
+    private fun mp4Falso(marca: String = "isom", tamanho: Int = 200_000) =
+        ByteArray(tamanho).also { b -> "\u0000\u0000\u0000\u0018ftyp$marca".toByteArray(Charsets.ISO_8859_1).copyInto(b) }
+
+    @Test fun horaDeBrincarPeloPainel() {
+        val (pai, testes) = painelComPai()
+        assertEquals(401, pedir("PUT", "/api/brincar", """{"ligado":true}""").codigo)
+        assertEquals(401, enviar(mp4Falso(), "?titulo=x", null).codigo)
+        assertFalse(File(pai, "x").exists() || (pai.listFiles()?.isNotEmpty() == true))
+        val k = criarPinEEntrar()
+
+        assertEquals(200, pedir("PUT", "/api/brincar", """{"ligado":true,"assistirMin":20,"brincarMin":999}""", k).codigo)
+        val b = loja.catalogo.brincar
+        assertTrue(b.ligado); assertEquals(20, b.assistirMin); assertEquals(60, b.brincarMin)
+
+        // não é vídeo
+        assertEquals(400, enviar("<html>oi</html>".toByteArray(), "?titulo=x", k).codigo)
+        // longo demais
+        assertEquals(400, enviar(mp4Falso(), "?titulo=x&duracao=200", k).codigo)
+
+        val r1 = enviar(mp4Falso(), "?titulo=" + java.net.URLEncoder.encode("Busque 3 coisas", "UTF-8") + "&duracao=42.6", k)
+        assertEquals(r1.corpo, 200, r1.codigo)
+        val r2 = enviar(mp4Falso("qt  "), "?titulo=Pode%20voltar&fim=1&duracao=10", k)
+        assertEquals(200, r2.codigo)
+        val vs = loja.catalogo.brincar.videos
+        assertEquals(listOf("Busque 3 coisas", "Pode voltar"), vs.map { it.titulo })
+        assertEquals(listOf(false, true), vs.map { it.fim })
+        assertEquals(42, vs[0].duracaoSeg)
+        assertTrue(vs[0].arquivo.endsWith(".mp4")); assertTrue(vs[1].arquivo.endsWith(".mov"))
+        assertEquals(200_000L, File(pai, vs[0].arquivo).length())
+        assertTrue(pai.listFiles()!!.none { it.name.endsWith(".parte") })
+
+        // a lista mostra o que está mesmo na TV; o arquivo não vai no backup
+        val tudo = pedir("GET", "/api/tudo", cookie = k).json
+        assertEquals(2, tudo.getJSONArray("paiNaTv").length())
+        assertEquals(2, tudo.getJSONObject("brincar").getJSONArray("videos").length())
+
+        assertEquals(200, pedir("PUT", "/api/pai/${vs[0].id}", """{"titulo":"Pular","fim":true}""", k).codigo)
+        assertEquals("Pular", loja.catalogo.brincar.videos[0].titulo)
+        assertTrue(loja.catalogo.brincar.videos[0].fim)
+        assertEquals(404, pedir("PUT", "/api/pai/naoexiste", """{"titulo":"a"}""", k).codigo)
+
+        assertEquals(200, pedir("DELETE", "/api/pai/${vs[0].id}", cookie = k).codigo)
+        assertFalse(File(pai, vs[0].arquivo).exists())
+        assertEquals(1, loja.catalogo.brincar.videos.size)
+
+        assertEquals(200, pedir("POST", "/api/brincar/testar", "{}", k).codigo)
+        assertEquals(1, testes())
+    }
+
+    @Test fun videoDoPaiTemLimiteDeQuantidade() {
+        painelComPai()
+        val k = criarPinEEntrar()
+        repeat(Painel.MAX_VIDEOS_PAI) { assertEquals(200, enviar(mp4Falso(tamanho = 1000), "?titulo=v$it", k).codigo) }
+        assertEquals(400, enviar(mp4Falso(tamanho = 1000), "?titulo=demais", k).codigo)
+    }
 }

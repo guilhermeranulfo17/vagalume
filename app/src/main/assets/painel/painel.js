@@ -1120,9 +1120,108 @@ function telaPerfis(main) {
     el("div.foto", {}, el("img", { src: img(p.foto), alt: "" })), el("b", {}, p.nome), el("small", {}, p.ativo ? resumoLimite(p) : "Desligado"))));
   if (d.perfis.length < 4) grade.append(el("div.perfil.novo", { onclick: () => editarPerfil(null), role: "button", tabindex: 0 }, el("div", {}, icone("mais"), el("div", {}, "Novo perfil"))));
   const tempo = el("div", {}, el("div.carregando", { style: "padding:10px" }, el("div.girando")));
+  const brincar = el("div");
   main.append(grade, el("p.miuda", { style: "margin-top:12px" }, "Toque num perfil para mudar nome, foto e limite de tempo. Com só um perfil ligado, a TV pula a tela \"Quem vai assistir?\"."),
-    el("h2", {}, "Hoje"), tempo);
+    el("h2", {}, "Hoje"), tempo, el("h2", {}, "Hora de brincar"), brincar);
   pintarTempo(tempo);
+  pintarBrincar(brincar);
+}
+
+// ------------------------------------------------------------------ hora de brincar
+/**
+ * No fim de um desenho, depois de muito tempo seguido, a TV toca um vídeo do pai e mostra um pote
+ * que se enche de vagalumes. Os vídeos vão do celular direto para a TV e ficam só nela.
+ */
+function pintarBrincar(caixa) {
+  const b = estado.dados.brincar || { ligado: false, assistirMin: 30, brincarMin: 15, videos: [] };
+  const naTv = new Set(estado.dados.paiNaTv || []);
+  const salvar = async (corpo) => {
+    try { await api("PUT", "/api/brincar", corpo); await carregarTudo(); avisar("Pronto! Já vale na TV."); pintarBrincar(caixa); }
+    catch (e) { avisar(e.message, true); }
+  };
+  const liga = interruptor("Ligada", "No fim de um desenho (nunca no meio), se ela já assistiu o tempo abaixo seguido, a TV pede uma pausa para brincar.", b.ligado);
+  liga.querySelector("input").addEventListener("change", (e) => salvar({ ligado: e.target.checked }));
+  const assistir = el("select.entrada", { onchange: () => salvar({ assistirMin: Number(assistir.value) }) }, [15, 20, 30, 45, 60, 90].map((m) => el("option", { value: m }, duracao(m))));
+  assistir.value = String(b.assistirMin);
+  const pausa = el("select.entrada", { onchange: () => salvar({ brincarMin: Number(pausa.value) }) }, [5, 10, 15, 20, 30].map((m) => el("option", { value: m }, duracao(m))));
+  pausa.value = String(b.brincarMin);
+
+  const lista = el("ul.vistos.pai", {}, b.videos.length ? b.videos.map((v) => el("li", {},
+    el("span.sem", {}, icone(v.fim ? "check" : "play")),
+    el("span.t", {}, el("small", {}, v.fim ? "No fim: pode voltar" : "No começo da pausa"), v.titulo,
+      naTv.has(v.id) ? null : el("small.ruim", {}, "O arquivo não está nesta TV (veio do backup). Envie de novo.")),
+    el("b", {}, v.duracaoSeg ? v.duracaoSeg + " s" : ""),
+    el("button.icone-btn", { "aria-label": "Mudar", onclick: () => editarVideoPai(v, caixa) }, icone("lapis")),
+  )) : [el("li", {}, el("span.t", {}, "Nenhum vídeo ainda. Sem vídeo, a TV mostra só o pote."))]);
+
+  const progresso = el("div.progresso", { hidden: true }, el("b"));
+  trocar(caixa, el("div.caixa", {},
+    liga,
+    el("div.duas", { style: "margin-top:12px" },
+      el("label.campo", {}, el("span", {}, "Depois de assistir"), assistir),
+      el("label.campo", {}, el("span", {}, "Brincar por"), pausa)),
+    el("h3", {}, "Seus vídeos"),
+    el("p.miuda", { style: "margin:0 0 8px" }, "Até 1 minuto cada. No começo: a brincadeira (\"vai buscar 3 coisas vermelhas!\"). No fim: \"pode voltar!\". Ficam só na TV: não vão para a internet nem para o backup."),
+    lista, progresso,
+    el("div.botoes", {},
+      el("button.btn.pequeno.forte", { onclick: () => enviarVideoPai(false, progresso, caixa) }, icone("mais"), "Do começo"),
+      el("button.btn.pequeno", { onclick: () => enviarVideoPai(true, progresso, caixa) }, icone("mais"), "Do fim")),
+    el("div.botoes", {},
+      el("button.btn.largo", { onclick: async () => { try { await api("POST", "/api/brincar/testar"); avisar("Olhe a TV! (o teste dura 1 minuto; Voltar sai)"); } catch (e) { avisar(e.message, true); } } }, icone("tv"), "Testar na TV agora"))));
+}
+
+/** Escolhe (ou grava) o vídeo no celular, confere a duração e manda para a TV com a barra de progresso. */
+function enviarVideoPai(fim, progresso, caixa) {
+  const entrada = el("input", { type: "file", accept: "video/*" });
+  entrada.onchange = async () => {
+    const arq = entrada.files && entrada.files[0];
+    if (!arq) return;
+    const seg = await new Promise((ok) => {
+      const v = el("video", { preload: "metadata", muted: true });
+      const url = URL.createObjectURL(arq);
+      v.onloadedmetadata = () => { URL.revokeObjectURL(url); ok(isFinite(v.duration) ? v.duration : 0); };
+      v.onerror = () => { URL.revokeObjectURL(url); ok(0); };
+      v.src = url;
+      setTimeout(() => ok(0), 8000);
+    });
+    if (seg > 75) return avisar("Esse vídeo tem " + Math.round(seg) + " segundos. Grave um de até 1 minuto.", true);
+    const titulo = await pedirTexto(fim ? "Vídeo do fim" : "Vídeo do começo", "Nome (só para você achar depois)", fim ? "Pode voltar" : "Brincadeira");
+    if (titulo === null || titulo === undefined) return;
+    const barra = progresso.firstChild;
+    progresso.hidden = false; barra.style.width = "0%";
+    const q = "?titulo=" + encodeURIComponent(titulo || "") + "&fim=" + (fim ? 1 : 0) + "&duracao=" + Math.round(seg);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/pai" + q);
+    xhr.setRequestHeader("X-Vagalume", "1");
+    xhr.setRequestHeader("Content-Type", arq.type || "video/mp4");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) barra.style.width = Math.round((e.loaded / e.total) * 100) + "%"; };
+    xhr.onload = async () => {
+      progresso.hidden = true;
+      let r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) { /* nada */ }
+      if (xhr.status !== 200) return avisar(r.erro || "Não deu para enviar. Tente de novo.", true);
+      await carregarTudo(); avisar("Vídeo guardado na TV!"); pintarBrincar(caixa);
+    };
+    xhr.onerror = () => { progresso.hidden = true; avisar("O envio parou. Confira o Wi-Fi e tente de novo.", true); };
+    xhr.send(arq);
+  };
+  entrada.click();
+}
+
+function editarVideoPai(v, caixa) {
+  const nome = el("input.entrada", { value: v.titulo, maxlength: 60 });
+  const tipo = el("select.entrada", {}, el("option", { value: "0" }, "No começo da pausa (a brincadeira)"), el("option", { value: "1" }, "No fim (pode voltar)"));
+  tipo.value = v.fim ? "1" : "0";
+  abrirJanela("Vídeo do papai",
+    el("label.campo", {}, el("span", {}, "Nome"), nome),
+    el("label.campo", {}, el("span", {}, "Quando toca"), tipo),
+    el("div.botoes", {},
+      el("button.btn.perigo", { onclick: async () => {
+        if (!(await confirmar("Apagar \"" + v.titulo + "\"?", "O vídeo sai da TV.", "Apagar", true))) return;
+        try { await api("DELETE", "/api/pai/" + v.id); await carregarTudo(); fecharJanela(); avisar("Vídeo apagado."); pintarBrincar(caixa); } catch (e) { avisar(e.message, true); }
+      } }, icone("lixo"), "Apagar"),
+      el("button.btn.forte", { onclick: async () => {
+        try { await api("PUT", "/api/pai/" + v.id, { titulo: nome.value, fim: tipo.value === "1" }); await carregarTudo(); fecharJanela(); avisar("Pronto!"); pintarBrincar(caixa); } catch (e) { avisar(e.message, true); }
+      } }, "Salvar")));
 }
 
 // ------------------------------------------------------------------ tempo de tela
@@ -1176,7 +1275,8 @@ async function pintarTempo(caixa) {
     return el("div.caixa.tempo", {},
       el("div.tempo-topo", {},
         el("img.mini", { src: img(p.foto), alt: "" }),
-        el("div", { style: "flex:1;min-width:0" }, el("b", {}, p.nome), el("div.estado." + tipo, {}, frase))),
+        el("div", { style: "flex:1;min-width:0" }, el("b", {}, p.nome), el("div.estado." + tipo, {}, frase)),
+        t.vagalumes ? el("span.vagalumes", { title: "Vagalumes ganhos na Hora de brincar" }, icone("brilho"), String(t.vagalumes)) : null),
       el("div.medidor", {}, el("i", { style: "width:" + Math.round(fracao * 100) + "%" })),
       el("p.miuda", { style: "margin:6px 0 0" }, "Assistiu " + duracao(t.usadoMin) + " hoje" + (limite ? " de " + duracao(limite) : "") + (t.extraMin ? " (com +" + t.extraMin + " min liberados)" : "")),
       el("div.botoes", { style: "margin-top:12px" },

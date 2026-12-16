@@ -128,6 +128,8 @@ fun TelaPlayer(
     aoSair: () -> Unit,
     aoAbrirOutro: (Video) -> Unit,
     pinTv: PinDaTv? = null,
+    /** Fim do desenho e já assistiu muito seguido: a TV vai para a Hora de brincar. */
+    aoBrincar: (() -> Unit)? = null,
 ) {
     val estado = remember(video.id) { EstadoPlayer() }
     var controle by remember(video.id) { mutableStateOf<Controle?>(null) }
@@ -205,6 +207,11 @@ fun TelaPlayer(
     var contagem by remember(video.id) { mutableIntStateOf(-1) }
     LaunchedEffect(estado.terminou) {
         if (!estado.terminou) { contagem = -1; return@LaunchedEffect }
+        if (aoBrincar != null && acabou == null && !ultimoVideo && repo.precisaBrincar(perfil)) {
+            salvarAtual()
+            aoBrincar()
+            return@LaunchedEffect
+        }
         val automatico = repo.catalogo.autoplay && sugestoes.isNotEmpty() && !ultimoVideo && acabou == null
         selFim = if (automatico) 1 else 0
         contagem = if (automatico) CONTAGEM_SEG else -1

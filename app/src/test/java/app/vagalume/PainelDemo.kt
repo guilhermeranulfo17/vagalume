@@ -52,7 +52,7 @@ class PainelDemo {
         val painel = Painel(8790, loja, seg, Youtube(), File(pasta, "imagens"), "0.4.0", { nome ->
             if (nome == "painel/nunito.ttf") File("src/main/res/font/nunito.ttf").inputStream()
             else File("src/main/assets/$nome").takeIf { it.isFile }?.inputStream()
-        }, atualizacoes, tempo = tempo)
+        }, atualizacoes, tempo = tempo, pastaPai = File(pasta, "pai"), testarBrincar = { println("PEDIU TESTE BRINCAR") })
         painel.start(15_000, false)
         File(pasta, "codigo.txt").writeText(seg.novoCodigo())
         val parar = File(pasta, "parar")

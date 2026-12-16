@@ -70,6 +70,22 @@ Para restaurar (TV nova ou app reinstalado): **Mais → Backup → Restaurar** e
 - O app só controla o tempo **dentro do Vagalume**. Para a criança não abrir outros apps, use o controle dos pais da própria Fire TV (Configurações → Preferências → Controle dos pais), que pede o PIN da Amazon.
 - O backup leva os limites de cada perfil, mas não o histórico de minutos.
 
+## Hora de brincar
+
+Depois de um tempo seguido de TV, a TV pede uma pausa para brincar. Nunca corta o desenho no meio: espera ele acabar.
+
+1. No celular: **Tempo → Hora de brincar → Ligada**. Escolha **Depois de assistir** (ex.: 30 min) e **Brincar por** (ex.: 15 min).
+2. Grave no celular vídeos curtos seus (**até 1 minuto**) e mande pelo painel:
+   - **Do começo**: a brincadeira ("Oi, aqui é o papai! Vai buscar 3 coisas vermelhas!"). A TV sorteia um, sem repetir o último.
+   - **Do fim** (opcional): "Pode voltar!".
+3. Aperte **Testar na TV agora** para ver como fica (o teste dura 1 minuto e o Voltar sai).
+
+Como funciona na TV: toca o seu vídeo, depois aparece um **pote que vai se enchendo de vagalumes** (sem números: ela não lê). Enquanto o pote não enche, a TV fica parada, mesmo fechando e abrindo o app. Quando enche: som alegre, "Pode voltar!" e ela ganha um vagalume para a coleção (aparece na tela e no painel). Para liberar antes: **☰** no controle e o PIN do painel (aí não ganha vagalume).
+
+Ficar sem assistir pelo tempo da pausa (ex.: 15 min) já conta como descanso: o tempo seguido começa de novo.
+
+**Privacidade:** os seus vídeos ficam **só na TV** (até 10, guardados fora do backup). Não vão para a internet, nem para o GitHub, nem para o arquivo de backup. Trocou de TV ou restaurou um backup? Mande os vídeos de novo.
+
 ## Atualizar
 
 - **Pelo painel (o normal):** quando tiver versão nova, aparece em **Mais → Atualizar o app da TV**. Toque em **Atualizar** e confirme **Instalar** na TV com o controle.

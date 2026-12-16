@@ -108,7 +108,7 @@ private fun Descanso(bloqueio: Bloqueio, aoMenu: () -> Unit) {
 
 /** Céu com estrelinhas paradas (desenho barato: nada se mexe). */
 @Composable
-private fun Estrelas() {
+internal fun Estrelas() {
     Canvas(Modifier.fillMaxSize()) {
         for ((x, y, r) in ESTRELAS) {
             drawCircle(Color.White.copy(alpha = 0.25f + r / 8f), radius = r.dp.toPx(), center = Offset(x * size.width, y * size.height))
@@ -126,7 +126,7 @@ private val ESTRELAS = listOf(
 private val TECLAS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "apagar", "0", "ok")
 
 @Composable
-private fun TecladoPin(pin: PinDaTv, aoAcertar: () -> Unit) {
+internal fun TecladoPin(pin: PinDaTv, aoAcertar: () -> Unit) {
     var sel by remember { mutableIntStateOf(0) }
     var digitado by remember { mutableStateOf("") }
     var mensagem by remember { mutableStateOf<String?>(null) }

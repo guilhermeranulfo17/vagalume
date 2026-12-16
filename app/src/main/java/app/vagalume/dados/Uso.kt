@@ -75,6 +75,41 @@ class Uso(private val prefs: SharedPreferences, private val relogio: () -> Long 
         }
     }
 
+    // ------------------------------------------------------------ Hora de brincar
+
+    /** Segundos de TV seguidos. Se ficou [folgaMs] sem assistir, já descansou: volta a zero. */
+    fun seguidoSeg(perfil: String, folgaMs: Long, agora: Long = relogio()): Int {
+        val ultimo = prefs.getLong("bu:$perfil", 0)
+        return if (ultimo == 0L || agora - ultimo > folgaMs || agora < ultimo - 3_600_000L) 0 else prefs.getInt("bs:$perfil", 0)
+    }
+
+    fun somarSeguido(perfil: String, seg: Int, folgaMs: Long) {
+        if (seg <= 0) return
+        synchronized(trava) {
+            val agora = relogio()
+            prefs.edit().putInt("bs:$perfil", seguidoSeg(perfil, folgaMs, agora) + seg).putLong("bu:$perfil", agora).apply()
+        }
+    }
+
+    /** Até quando vai a pausa (0 = sem pausa). */
+    fun pausaAte(perfil: String): Long = prefs.getLong("bp:$perfil", 0)
+
+    fun comecarPausa(perfil: String, ate: Long) { prefs.edit().putLong("bp:$perfil", ate).apply() }
+
+    /** Pausa acabou: zera o tempo seguido e, se ela cumpriu a pausa, ganha um vagalume para a coleção. */
+    fun terminarPausa(perfil: String, ganhou: Boolean) {
+        synchronized(trava) {
+            val e = prefs.edit().putLong("bp:$perfil", 0).putInt("bs:$perfil", 0).putLong("bu:$perfil", 0)
+            if (ganhou) e.putInt("bv:$perfil", vagalumes(perfil) + 1)
+            e.apply()
+        }
+    }
+
+    fun vagalumes(perfil: String): Int = prefs.getInt("bv:$perfil", 0)
+
+    fun ultimoVideoPai(perfil: String): String? = prefs.getString("bpai:$perfil", null)
+    fun marcarVideoPai(perfil: String, id: String) { prefs.edit().putString("bpai:$perfil", id).apply() }
+
     /** Os últimos [dias] dias, do mais novo para o mais antigo (dias sem uso aparecem zerados). */
     fun historico(perfil: String, dias: Int = 7): List<Dia> {
         val hoje = LocalDate.parse(hoje())

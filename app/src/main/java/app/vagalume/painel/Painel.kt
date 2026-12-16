@@ -10,6 +10,7 @@ import app.vagalume.dados.Formato.textos
 import app.vagalume.dados.Loja
 import app.vagalume.dados.Perfil
 import app.vagalume.dados.Serie
+import app.vagalume.dados.VideoPai
 import app.vagalume.dados.Video
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
@@ -57,6 +58,9 @@ class Painel(
     private val diagnostico: (apagar: Boolean) -> JSONObject = { JSONObject() },
     private val tempo: TempoDaTv? = null,
     private val archive: InternetArchive = InternetArchive(),
+    /** Pasta dos vídeos do pai (Hora de brincar). Nula = recurso desligado. */
+    private val pastaPai: File? = null,
+    private val testarBrincar: (() -> Unit)? = null,
 ) : NanoHTTPD(porta) {
 
     class Erro(val status: Response.Status, val mensagem: String) : Exception(mensagem)
@@ -145,6 +149,11 @@ class Painel(
             "backup" to Method.POST -> json(restaurar(p.corpo))
             "testes" to Method.POST -> json(apagarTestes())
             "organizar" to Method.POST -> json(organizar(p.json()))
+            "brincar" to Method.PUT -> json(ajustarBrincar(p.json()))
+            "brincar" to Method.POST -> if (id == "testar") { testarBrincar?.invoke(); json(JSONObject().put("ok", true)) } else throw Erro(Response.Status.NOT_FOUND, "Não encontrado.")
+            "pai" to Method.POST -> json(receberVideoPai(p))
+            "pai" to Method.PUT -> json(editarVideoPai(precisa(id), p.json()))
+            "pai" to Method.DELETE -> json(apagarVideoPai(precisa(id)))
             "pin" to Method.PUT -> trocarPin(p)
             "tempo" to Method.GET -> json(tempo?.resumo() ?: JSONObject().put("perfis", JSONArray()))
             "tempo" to Method.POST -> json(darMaisTempo(precisa(id), p.json()))
@@ -216,6 +225,7 @@ class Painel(
                 JSONObject().put("id", f.id).put("ligada", f.ligada).put("nome", nome).put("icone", icone)
             }))
             .put("versao", versaoApp)
+            .put("paiNaTv", JSONArray(videosPaiNaTv()))
             .put("temTeste", c.videos.any { it.teste } || c.series.any { it.teste })
     }
 
@@ -349,6 +359,93 @@ class Painel(
             c
         }
         return JSONObject().put("ok", true).put("criados", criados)
+    }
+
+    // ---------------------------------------------------------------- Hora de brincar
+
+    private fun ajustarBrincar(o: JSONObject): JSONObject {
+        loja.mudar { c ->
+            var b = c.brincar
+            if (o.has("ligado")) b = b.copy(ligado = o.optBoolean("ligado"))
+            if (o.has("assistirMin")) b = b.copy(assistirMin = o.optInt("assistirMin").coerceIn(5, 180))
+            if (o.has("brincarMin")) b = b.copy(brincarMin = o.optInt("brincarMin").coerceIn(1, 60))
+            c.copy(brincar = b)
+        }
+        return JSONObject().put("ok", true).put("videosNaTv", JSONArray(videosPaiNaTv()))
+    }
+
+    private fun videosPaiNaTv(): List<String> =
+        loja.catalogo.brincar.videos.filter { v -> pastaPai?.let { File(it, v.arquivo).isFile } == true }.map { it.id }
+
+    /**
+     * Vídeo do pai: vem do celular direto para um arquivo na TV (sem passar inteiro pela memória do Stick).
+     * Nome, tipo e duração vêm na URL (?titulo=&fim=&duracao=). Nunca sai da TV.
+     */
+    private fun receberVideoPai(p: Pedido): JSONObject {
+        val pasta = pastaPai ?: throw Erro(Response.Status.NOT_FOUND, "Não encontrado.")
+        val tamanho = p.s.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (tamanho <= 0) throw Erro(Response.Status.BAD_REQUEST, "Escolha um vídeo.")
+        if (tamanho > MAX_VIDEO_PAI) throw Erro(Response.Status.PAYLOAD_TOO_LARGE, "Vídeo grande demais. Grave até 1 minuto (em 720p ou 1080p).")
+        if (loja.catalogo.brincar.videos.size >= MAX_VIDEOS_PAI) throw Erro(Response.Status.BAD_REQUEST, "No máximo $MAX_VIDEOS_PAI vídeos. Apague um para colocar outro.")
+        val duracao = p.s.parameters["duracao"]?.firstOrNull()?.toDoubleOrNull()?.toInt() ?: 0
+        if (duracao > MAX_SEG_PAI) throw Erro(Response.Status.BAD_REQUEST, "Esse vídeo tem mais de 1 minuto. Grave um mais curto.")
+        pasta.mkdirs()
+        if (pasta.usableSpace < tamanho + RESERVA_ESPACO) throw Erro(Response.Status.BAD_REQUEST, "A TV está sem espaço. Apague um vídeo antigo.")
+        val titulo = (p.s.parameters["titulo"]?.firstOrNull() ?: "").trim().take(60).ifEmpty { "Vídeo do papai" }
+        val fim = p.s.parameters["fim"]?.firstOrNull() == "1"
+
+        val entrada = p.s.inputStream
+        val cabeca = ByteArray(12)
+        var lidos = 0
+        while (lidos < 12) { val n = entrada.read(cabeca, lidos, 12 - lidos); if (n < 0) break; lidos += n }
+        // MP4 e MOV (iPhone) começam com a caixa "ftyp".
+        if (lidos < 12 || String(cabeca, 4, 4, Charsets.ISO_8859_1) != "ftyp") {
+            throw Erro(Response.Status.BAD_REQUEST, "Esse arquivo não é um vídeo que a TV toque. Use um vídeo gravado no celular (.mp4 ou .mov).")
+        }
+        val ext = if (String(cabeca, 8, 4, Charsets.ISO_8859_1) == "qt  ") "mov" else "mp4"
+        val id = Loja.novoId("p")
+        val tmp = File(pasta, "$id.parte")
+        try {
+            tmp.outputStream().use { saida ->
+                saida.write(cabeca)
+                val buf = ByteArray(64 * 1024)
+                var falta = tamanho - 12
+                while (falta > 0) {
+                    val n = entrada.read(buf, 0, minOf(buf.size.toLong(), falta).toInt())
+                    if (n < 0) break
+                    saida.write(buf, 0, n)
+                    falta -= n
+                }
+                if (falta > 0) throw Erro(Response.Status.BAD_REQUEST, "O envio parou no meio. Tente de novo perto do roteador.")
+            }
+            val arquivo = File(pasta, "$id.$ext")
+            if (!tmp.renameTo(arquivo)) throw Erro(Response.Status.INTERNAL_ERROR, "Não deu para guardar o vídeo.")
+            loja.mudar { c -> c.copy(brincar = c.brincar.copy(videos = c.brincar.videos + VideoPai(id, titulo, arquivo.name, duracao, fim, relogio()))) }
+        } finally { tmp.delete() }
+        return JSONObject().put("ok", true).put("id", id)
+    }
+
+    private fun editarVideoPai(id: String, o: JSONObject): JSONObject {
+        loja.mudar { c ->
+            if (c.brincar.videos.none { it.id == id }) throw Erro(Response.Status.NOT_FOUND, "Esse vídeo não existe mais.")
+            c.copy(brincar = c.brincar.copy(videos = c.brincar.videos.map { v ->
+                if (v.id != id) v else v.copy(
+                    titulo = if (o.has("titulo")) o.optString("titulo").trim().take(60).ifEmpty { v.titulo } else v.titulo,
+                    fim = if (o.has("fim")) o.optBoolean("fim") else v.fim,
+                )
+            }))
+        }
+        return JSONObject().put("ok", true)
+    }
+
+    private fun apagarVideoPai(id: String): JSONObject {
+        var arquivo: String? = null
+        loja.mudar { c ->
+            arquivo = c.brincar.videos.firstOrNull { it.id == id }?.arquivo
+            c.copy(brincar = c.brincar.copy(videos = c.brincar.videos.filter { it.id != id }))
+        }
+        arquivo?.let { a -> pastaPai?.let { File(it, a).delete() } }
+        return JSONObject().put("ok", true)
     }
 
     // ---------------------------------------------------------------- arrumar nomes
@@ -796,6 +893,8 @@ class Painel(
     // ---------------------------------------------------------------- utilidades
 
     private fun lerCorpo(s: IHTTPSession): ByteArray {
+        // O vídeo do pai é lido direto para o arquivo, depois de conferir o PIN.
+        if (s.uri == "/api/pai" && s.method == Method.POST) return ByteArray(0)
         val tamanho = s.headers["content-length"]?.toLongOrNull() ?: 0L
         if (tamanho <= 0) return ByteArray(0)
         val limite = if (s.uri == "/api/backup") MAX_BACKUP else if (s.uri == "/api/imagem") MAX_IMAGEM.toLong() else MAX_JSON
@@ -820,6 +919,11 @@ class Painel(
         const val PORTA = 8765
         const val COOKIE = "vagalume"
         const val MAX_TITULO = 120
+        /** Vídeo do pai: até ~1 min (1080p do celular dá uns 60–130 MB), no máximo 10, guardando espaço livre na TV. */
+        const val MAX_VIDEO_PAI = 150L * 1024 * 1024
+        const val MAX_VIDEOS_PAI = 10
+        const val MAX_SEG_PAI = 75
+        const val RESERVA_ESPACO = 300L * 1024 * 1024
         /** Prioridade 4 = "segundo plano" no Android (nice 10). */
         const val PRIORIDADE = 4
         const val MAX_LOTE = 200

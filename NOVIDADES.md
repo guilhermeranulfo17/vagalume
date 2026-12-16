@@ -1,6 +1,6 @@
-Menos travamento, legenda na pausa e Internet Archive.
+Hora de brincar.
 
-- A TV trava bem menos com muitos vídeos: a tela inicial é montada por trás, e o painel no celular tem prioridade menor que o vídeo.
-- Legenda saiu do ↑/↓. Agora é na pausa: ↓ chega nos botões, OK troca. Em arquivo com vários áudios, dá para trocar o áudio também.
-- O YouTube recebe o pedido de áudio em português: vídeo com dublagem em português começa nela.
-- Aceita link do Internet Archive (archive.org): um vídeo ou uma coleção inteira (vira série).
+- Depois de um tempo seguido de TV (você escolhe), no fim do desenho a TV toca um vídeo seu e mostra um pote que se enche de vagalumes. Quando enche: "Pode voltar!" e ela ganha um vagalume.
+- Mande seus vídeos (até 1 minuto) pelo celular: Tempo → Hora de brincar. Eles ficam só na TV.
+- Botão "Testar na TV agora" para ver como fica.
+- Liberar antes: ☰ no controle + PIN.

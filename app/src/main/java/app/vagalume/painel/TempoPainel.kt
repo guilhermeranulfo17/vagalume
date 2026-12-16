@@ -29,6 +29,7 @@ class TempoPainel(
             }
             JSONObject().put("id", p.id)
                 .put("usadoMin", minutos(repo.uso.usadoSeg(p.id, dia)))
+                .put("vagalumes", repo.vagalumes(p.id))
                 .put("extraMin", repo.uso.extraMin(p.id, dia))
                 .put("bloqueio", s.bloqueio.name)
                 .put("restanteMin", s.restanteSeg?.let { (it + 59) / 60 } ?: JSONObject.NULL)

@@ -48,6 +48,8 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
         android.os.LocaleList.setDefault(android.os.LocaleList(pt, java.util.Locale.forLanguageTag("pt")))
         if (Build.FINGERPRINT != "robolectric") app.vagalume.sistema.Diagnostico.instalar(this, BuildConfig.VERSION_NAME)
         repositorio = Repositorio.criar(this)
+        // Vídeos do pai (Hora de brincar): só aqui dentro da TV, fora do backup do Android.
+        repositorio.pastaPai = File(noBackupFilesDir, "pai")
         seguranca = Seguranca(File(noBackupFilesDir, "seguranca.json"))
         atualizador = Atualizador(this)
         // O painel muda o catálogo em outra linha de execução: a TV se redesenha na linha principal.
@@ -80,6 +82,8 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
                 tempo = app.vagalume.painel.TempoPainel(repositorio, avisar = {
                     Handler(Looper.getMainLooper()).post { repositorio.avisarMudanca() }
                 }),
+                pastaPai = repositorio.pastaPai,
+                testarBrincar = { Handler(Looper.getMainLooper()).post { repositorio.pedirTesteBrincar() } },
             )
             if (runCatching { p.start(15_000, true) }.isSuccess) { portaPainel = porta; return@thread }
         }

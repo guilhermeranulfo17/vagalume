@@ -27,6 +27,8 @@ sealed interface Tela {
     data class Serie(val id: String) : Tela
     data class Player(val videoId: String) : Tela
     data object Painel : Tela
+    /** Hora de brincar: no fim de um desenho, ou teste pedido pelo painel. */
+    data class Brincar(val teste: Boolean) : Tela
 }
 
 @Composable
@@ -59,8 +61,14 @@ fun AppVagalume(
     LaunchedEffect(noVideo) { if (!noVideo) while (true) { delay(15_000); tique++ } }
     val situacao = remember(perfil, versao, tique, atual) { repo.situacao(perfil) }
     val bloqueado = !situacao.livre && (atual == Tela.Inicio || atual is Tela.Serie)
+    // Pausa da Hora de brincar em andamento (app reaberto no meio dela): o pote continua.
+    val pausa = remember(perfil, versao, tique, atual) { repo.pausaRestanteMs(perfil) }
+    val emPausa = pausa != null && (atual == Tela.Inicio || atual is Tela.Serie || atual is Tela.Player)
+    // O pai pediu pelo painel para ver a Hora de brincar na TV.
+    val teste = repo.testeBrincar
+    LaunchedEffect(teste) { if (teste > 0 && pilha.last() !is Tela.Brincar && pilha.last() != Tela.Abertura) ir(Tela.Brincar(teste = true)) }
     val abrirPainel: (() -> Unit)? = when (atual) {
-        is Tela.Player, Tela.Painel, Tela.Abertura -> null
+        is Tela.Player, Tela.Painel, Tela.Abertura, is Tela.Brincar -> null
         else -> { { ir(Tela.Painel) } }
     }
 
@@ -70,7 +78,8 @@ fun AppVagalume(
     CompositionLocalProvider(LocalAbrirPainel provides abrirPainel, LocalNomeApp provides (repo.catalogo.nome ?: "vagalume"),
         LocalFalador provides falador?.takeIf { repo.catalogo.falar }) {
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
-        if (bloqueado) TelaDescanso(situacao.bloqueio, pinTv, aoLiberar = { m -> repo.darMaisTempo(perfil.id, m) }, abrirQr = { ir(Tela.Painel) })
+        if (emPausa) TelaBrincar(repo, perfil, teste = false, comVideo = false, pinTv = pinTv, aoTerminar = { cumpriu -> repo.terminarPausa(perfil, cumpriu) })
+        else if (bloqueado) TelaDescanso(situacao.bloqueio, pinTv, aoLiberar = { m -> repo.darMaisTempo(perfil.id, m) }, abrirQr = { ir(Tela.Painel) })
         else when (atual) {
             Tela.Abertura -> TelaAbertura {
                 val ativos = repo.perfisAtivos
@@ -87,6 +96,10 @@ fun AppVagalume(
                     is ItemVideo -> ir(Tela.Player(item.video.id))
                 }
             }, aoVazio = { TelaPainel(infoPainel, aoVoltar = null) })
+            is Tela.Brincar -> TelaBrincar(repo, perfil, teste = atual.teste, comVideo = true, pinTv = pinTv, aoTerminar = { cumpriu ->
+                if (!atual.teste) repo.terminarPausa(perfil, cumpriu)
+                voltar()
+            })
             Tela.Painel -> {
                 // Chegou vídeo novo pelo celular: a TV sai do QR sozinha e mostra o Início.
                 val versaoAoAbrir = remember { versao }
@@ -103,6 +116,10 @@ fun AppVagalume(
                 if (video == null) LaunchedEffect(atual) { voltar() } else key(video.id) {
                     TelaPlayer(repo, perfil, video, pinTv = pinTv, aoSair = { voltar() }, aoAbrirOutro = { outro ->
                         pilha[pilha.lastIndex] = Tela.Player(outro.id)
+                    }, aoBrincar = {
+                        // Fim de um desenho depois de muito tempo seguido: hora de brincar.
+                        repo.comecarPausa(perfil)
+                        pilha[pilha.lastIndex] = Tela.Brincar(teste = false)
                     })
                 }
             }

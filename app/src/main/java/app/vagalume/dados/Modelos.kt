@@ -57,6 +57,27 @@ data class Video(
     val teste: Boolean = false,
 )
 
+/**
+ * Vídeo do pai para a Hora de brincar. O arquivo fica só na TV (pasta "pai"), nunca na internet nem no repositório.
+ * [fim] = toca no fim da pausa ("pode voltar"); senão, no começo (a atividade).
+ */
+data class VideoPai(
+    val id: String,
+    val titulo: String,
+    val arquivo: String,
+    val duracaoSeg: Int,
+    val fim: Boolean = false,
+    val adicionadoEm: Long = 0,
+)
+
+/** Hora de brincar: depois de [assistirMin] vendo TV seguido, no fim de um desenho, [brincarMin] de pausa. */
+data class Brincar(
+    val ligado: Boolean = false,
+    val assistirMin: Int = 30,
+    val brincarMin: Int = 15,
+    val videos: List<VideoPai> = emptyList(),
+)
+
 /** Uma fileira da tela de início, na ordem escolhida pelo pai. */
 data class ConfigFileira(val id: String, val ligada: Boolean = true) {
     companion object {
@@ -83,6 +104,7 @@ data class Catalogo(
     val falar: Boolean = true,
     /** No fim do vídeo, o próximo começa sozinho depois de uma contagem curta (desligável no painel). */
     val autoplay: Boolean = true,
+    val brincar: Brincar = Brincar(),
 ) {
     fun categoria(id: String) = categorias.firstOrNull { it.id == id }
     fun perfil(id: String) = perfis.firstOrNull { it.id == id }
