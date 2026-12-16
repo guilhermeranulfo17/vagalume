@@ -1,0 +1,43 @@
+{
+  "_sobre": "Catálogo de TESTE da fase 3. Filmes abertos da Blender Foundation (Creative Commons Attribution). Nomes de perfil são de exemplo; os reais ficam só na TV.",
+  "perfis": [
+    { "id": "p1", "nome": "Perfil 1", "foto": "file:///android_asset/teste/perfil-1.webp", "ativo": true },
+    { "id": "p2", "nome": "Perfil 2", "foto": "file:///android_asset/teste/perfil-2.webp", "ativo": true }
+  ],
+  "categorias": [
+    { "id": "bichos", "nome": "Bichos", "icone": "pata" },
+    { "id": "historias", "nome": "Histórias", "icone": "livro" }
+  ],
+  "series": [
+    { "id": "caminandes", "titulo": "Caminandes", "capa": "file:///android_asset/teste/caminandes-capa.webp", "fundo": "file:///android_asset/teste/caminandes-fundo.webp" }
+  ],
+  "videos": [
+    {
+      "id": "wing-it", "titulo": "Wing It!", "fonte": "YOUTUBE", "endereco": "u9lj-c29dxI",
+      "capa": "file:///android_asset/teste/wing-it-capa.webp", "fundo": "file:///android_asset/teste/wing-it-fundo.webp",
+      "duracaoMin": 4, "categorias": ["historias"], "diasAtras": 1
+    },
+    {
+      "id": "llamigos", "titulo": "Llamigos", "fonte": "YOUTUBE", "endereco": "SkVqJ1SGeL0",
+      "capa": "file:///android_asset/teste/llamigos-capa.webp", "fundo": "file:///android_asset/teste/llamigos-fundo.webp",
+      "duracaoMin": 3, "categorias": ["bichos"], "diasAtras": 2, "serie": "caminandes", "episodio": 3
+    },
+    {
+      "id": "gran-dillama", "titulo": "Gran Dillama", "fonte": "ARQUIVO",
+      "endereco": "https://github.com/guilhermeranulfo17/vagalume/releases/download/videos-teste/caminandes-gran-dillama-720p.mp4",
+      "capa": "file:///android_asset/teste/gran-dillama-capa.webp", "fundo": "file:///android_asset/teste/gran-dillama-fundo.webp",
+      "duracaoMin": 3, "categorias": ["bichos"], "diasAtras": 3, "serie": "caminandes", "episodio": 2
+    },
+    {
+      "id": "big-buck-bunny", "titulo": "Big Buck Bunny", "fonte": "ARQUIVO",
+      "endereco": "https://github.com/guilhermeranulfo17/vagalume/releases/download/videos-teste/big-buck-bunny-720p.mp4",
+      "capa": "file:///android_asset/teste/bbb-capa.webp", "fundo": "file:///android_asset/teste/bbb-fundo.webp",
+      "duracaoMin": 10, "categorias": ["bichos", "historias"], "diasAtras": 4
+    },
+    {
+      "id": "spring", "titulo": "Spring", "fonte": "YOUTUBE", "endereco": "WhWc3b3KhnY",
+      "capa": "file:///android_asset/teste/spring-capa.webp", "fundo": "file:///android_asset/teste/spring-fundo.webp",
+      "duracaoMin": 8, "categorias": ["historias"], "diasAtras": 6
+    }
+  ]
+}

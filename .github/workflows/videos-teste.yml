@@ -1,0 +1,46 @@
+name: Vídeos de teste
+
+# Converte dois filmes abertos da Blender (Creative Commons Attribution) para 720p H.264,
+# formato que o Fire TV Stick toca bem, e publica como Release "videos-teste".
+# Roda quando a tag "videos-teste" é enviada.
+on:
+  push:
+    tags: ['videos-teste']
+
+permissions:
+  contents: write
+
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+
+      - name: Baixar originais (download.blender.org)
+        run: |
+          curl -fsSL -o bbb.zip https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4.zip
+          curl -fsSL -o cam.zip https://download.blender.org/demo/movies/caminandes_gran_dillama.mp4.zip
+          mkdir -p bbb cam
+          unzip -j -o bbb.zip '*.mp4' -d bbb
+          unzip -j -o cam.zip '*.mp4' -d cam
+
+      - name: Converter para 720p
+        run: |
+          conv() {
+            ffmpeg -nostdin -y -i "$1" -map 0:v:0 -map 0:a:0 \
+              -vf "scale=-2:720" -c:v libx264 -preset slow -crf 23 -profile:v high -level 4.0 -pix_fmt yuv420p \
+              -c:a aac -b:a 128k -ac 2 -movflags +faststart "$2"
+          }
+          conv "$(ls bbb/*.mp4 | head -1)" big-buck-bunny-720p.mp4
+          conv "$(ls cam/*.mp4 | head -1)" caminandes-gran-dillama-720p.mp4
+          ls -la *.mp4
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create videos-teste big-buck-bunny-720p.mp4 caminandes-gran-dillama-720p.mp4 \
+            --repo "${{ github.repository }}" --prerelease --latest=false \
+            --title "Vídeos de teste (Blender Foundation, CC BY)" \
+            --notes "Big Buck Bunny (2008, CC BY 3.0) e Caminandes: Gran Dillama (2013, CC BY). © Blender Foundation | studio.blender.org. Convertidos para 720p H.264 só para testar o app."

@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Vagalume" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <color name="fundo">#FF070B16</color>
+</resources>

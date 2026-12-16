@@ -1,0 +1,395 @@
+package app.vagalume.ui
+
+import android.graphics.Color as AndroidColor
+import android.view.ViewGroup
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import app.vagalume.dados.Fonte
+import app.vagalume.dados.Perfil
+import app.vagalume.dados.Repositorio
+import app.vagalume.dados.Video
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
+import kotlinx.coroutines.delay
+
+enum class Problema { NENHUM, REDE, INDISPONIVEL }
+
+class EstadoPlayer {
+    var posicaoMs by mutableLongStateOf(0L)
+    var duracaoMs by mutableLongStateOf(0L)
+    var tocando by mutableStateOf(false)
+    var carregando by mutableStateOf(true)
+    var terminou by mutableStateOf(false)
+    var problema by mutableStateOf(Problema.NENHUM)
+}
+
+interface Controle {
+    fun play()
+    fun pause()
+    fun irPara(ms: Long)
+    fun recomecar()
+    fun tentarDeNovo()
+}
+
+private const val PULO_MS = 10_000L
+
+@Composable
+fun TelaPlayer(
+    repo: Repositorio,
+    perfil: Perfil,
+    video: Video,
+    aoSair: () -> Unit,
+    aoAbrirOutro: (Video) -> Unit,
+) {
+    val estado = remember(video.id) { EstadoPlayer() }
+    var controle by remember(video.id) { mutableStateOf<Controle?>(null) }
+    val inicioMs = remember(video.id) { repo.progresso(perfil.id, video.id)?.takeIf { !it.terminou }?.posicaoMs ?: 0L }
+    val sugestoes = remember(video.id) { repo.sugestoes(perfil.id, video) }
+    var controlesVisiveis by remember { mutableStateOf(true) }
+    var toque by remember { mutableIntStateOf(0) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    var selFim by remember { mutableIntStateOf(0) }
+
+    fun salvar() {
+        val dur = estado.duracaoMs
+        if (dur <= 0) return
+        val pos = if (estado.terminou) dur else estado.posicaoMs
+        repo.salvarProgresso(perfil.id, video.id, pos, dur)
+    }
+    val salvarAtual by rememberUpdatedState(::salvar)
+
+    LaunchedEffect(video.id) { while (true) { delay(5_000); salvarAtual() } }
+    DisposableEffect(video.id) { onDispose { salvarAtual() } }
+    LaunchedEffect(estado.terminou) { if (estado.terminou) { selFim = 0; salvarAtual() } }
+    LaunchedEffect(toque, estado.tocando) {
+        controlesVisiveis = true
+        if (estado.tocando) { delay(3_500); controlesVisiveis = false }
+    }
+    LaunchedEffect(aviso, toque) { if (aviso != null) { delay(900); aviso = null } }
+    // Internet caiu: tenta de novo sozinho, sem mensagem técnica.
+    LaunchedEffect(estado.problema) {
+        while (estado.problema == Problema.REDE) { delay(5_000); controle?.tentarDeNovo() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controle?.pause(); salvarAtual() }
+
+    fun pular(delta: Long) {
+        val c = controle ?: return
+        val dur = estado.duracaoMs
+        val alvo = (estado.posicaoMs + delta).coerceIn(0L, if (dur > 0) dur - 1_000 else Long.MAX_VALUE)
+        estado.posicaoMs = alvo
+        c.irPara(alvo)
+        aviso = if (delta > 0) "+10" else "−10"
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).controleRemoto { t ->
+            when {
+                estado.problema == Problema.INDISPONIVEL -> if (t == Tecla.OK) aoSair()
+                estado.terminou -> when (t) {
+                    Tecla.ESQUERDA -> if (selFim > 0) selFim--
+                    Tecla.DIREITA -> if (selFim < sugestoes.size) selFim++
+                    Tecla.OK, Tecla.PLAY_PAUSE ->
+                        if (selFim == 0) { estado.terminou = false; controle?.recomecar() } else aoAbrirOutro(sugestoes[selFim - 1])
+                    else -> {}
+                }
+                else -> {
+                    toque++
+                    when (t) {
+                        Tecla.OK, Tecla.PLAY_PAUSE -> controle?.let { if (estado.tocando) it.pause() else it.play() }
+                        Tecla.ESQUERDA, Tecla.VOLTAR_10 -> pular(-PULO_MS)
+                        Tecla.DIREITA, Tecla.AVANCAR_10 -> pular(PULO_MS)
+                        else -> {}
+                    }
+                }
+            }
+            true
+        },
+    ) {
+        when (video.fonte) {
+            Fonte.ARQUIVO -> PlayerArquivo(video.endereco, inicioMs, estado) { controle = it }
+            Fonte.YOUTUBE -> PlayerYoutube(video.endereco, inicioMs, estado) { controle = it }
+        }
+
+        if (estado.carregando && estado.problema == Problema.NENHUM && !estado.terminou) Carregando(Modifier.align(Alignment.Center))
+
+        AnimatedVisibility(
+            controlesVisiveis && !estado.terminou && estado.problema == Problema.NENHUM,
+            enter = fadeIn(tween(150)), exit = fadeOut(tween(300)),
+        ) { Controles(video.titulo, estado, aviso) }
+
+        when (estado.problema) {
+            Problema.REDE -> Aviso(Icones.Lua, "Já, já volta…")
+            Problema.INDISPONIVEL -> Aviso(Icones.Lua, "Esse vídeo não quis abrir. Vamos escolher outro?")
+            Problema.NENHUM -> {}
+        }
+
+        if (estado.terminou) TelaFim(video, sugestoes, selFim)
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoPronto: (Controle) -> Unit) {
+    val context = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url), inicioMs)
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        val ouvinte = object : Player.Listener {
+            override fun onPlaybackStateChanged(s: Int) {
+                estado.carregando = s == Player.STATE_BUFFERING || s == Player.STATE_IDLE
+                if (s == Player.STATE_READY) { estado.problema = Problema.NENHUM; estado.duracaoMs = player.duration.coerceAtLeast(0) }
+                if (s == Player.STATE_ENDED) estado.terminou = true
+            }
+            override fun onIsPlayingChanged(tocando: Boolean) { estado.tocando = tocando }
+            override fun onPlayerError(error: PlaybackException) {
+                estado.problema = when (error.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                    PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                    PlaybackException.ERROR_CODE_TIMEOUT -> Problema.REDE
+                    else -> if (error.errorCode in 2000..2999) Problema.REDE else Problema.INDISPONIVEL
+                }
+            }
+        }
+        player.addListener(ouvinte)
+        aoPronto(object : Controle {
+            override fun play() = player.play()
+            override fun pause() = player.pause()
+            override fun irPara(ms: Long) = player.seekTo(ms)
+            override fun recomecar() { player.seekTo(0); player.play() }
+            override fun tentarDeNovo() { player.prepare(); player.play() }
+        })
+        onDispose { player.removeListener(ouvinte); player.release() }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            estado.posicaoMs = player.currentPosition
+            if (player.duration > 0) estado.duracaoMs = player.duration
+            delay(500)
+        }
+    }
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                useController = false
+                this.player = player
+                keepScreenOn = true
+                isFocusable = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShutterBackgroundColor(AndroidColor.BLACK)
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPronto: (Controle) -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    AndroidView(
+        factory = { ctx ->
+            YouTubePlayerView(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                enableAutomaticInitialization = false
+                keepScreenOn = true
+                // A WebView nunca recebe o foco: quem manda é o controle remoto do app.
+                isFocusable = false
+                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                lifecycle.addObserver(this)
+                val opcoes = IFramePlayerOptions.Builder(ctx)
+                    .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1)
+                    .build()
+                initialize(object : AbstractYouTubePlayerListener() {
+                    override fun onReady(youTubePlayer: YouTubePlayer) {
+                        youTubePlayer.loadVideo(id, inicioMs / 1000f)
+                        aoPronto(object : Controle {
+                            override fun play() = youTubePlayer.play()
+                            override fun pause() = youTubePlayer.pause()
+                            override fun irPara(ms: Long) = youTubePlayer.seekTo(ms / 1000f)
+                            override fun recomecar() { youTubePlayer.seekTo(0f); youTubePlayer.play() }
+                            override fun tentarDeNovo() { youTubePlayer.loadVideo(id, estado.posicaoMs / 1000f) }
+                        })
+                    }
+                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                        estado.tocando = state == PlayerConstants.PlayerState.PLAYING
+                        estado.carregando = state == PlayerConstants.PlayerState.BUFFERING || state == PlayerConstants.PlayerState.UNSTARTED
+                        if (state == PlayerConstants.PlayerState.PLAYING) estado.problema = Problema.NENHUM
+                        if (state == PlayerConstants.PlayerState.ENDED) estado.terminou = true
+                    }
+                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) { estado.posicaoMs = (second * 1000).toLong() }
+                    override fun onVideoDuration(youTubePlayer: YouTubePlayer, duration: Float) { estado.duracaoMs = (duration * 1000).toLong() }
+                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                        estado.problema = when (error) {
+                            PlayerConstants.PlayerError.HTML_5_PLAYER, PlayerConstants.PlayerError.UNKNOWN -> Problema.REDE
+                            else -> Problema.INDISPONIVEL
+                        }
+                    }
+                }, true, opcoes)
+            }
+        },
+        onRelease = { lifecycle.removeObserver(it); it.release() },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0xB0000000), Color.Transparent))))
+        Box(Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC0000000)))))
+        BasicText(titulo, style = texto(24.sp, FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset(48.dp, 30.dp).width(700.dp))
+
+        if (!estado.tocando && !estado.carregando) {
+            Box(Modifier.align(Alignment.Center).size(96.dp).brilho(true, CircleShape).clip(CircleShape).background(Cores.Vagalume), contentAlignment = Alignment.Center) {
+                Icone(Icones.Play, Cores.TextoEscuro, 42.dp, Modifier.offset(x = 3.dp))
+            }
+        }
+        if (aviso != null) {
+            Box(
+                Modifier.align(if (aviso.startsWith("+")) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 120.dp)
+                    .size(84.dp).clip(CircleShape).background(Color(0x99000000)),
+                contentAlignment = Alignment.Center,
+            ) { BasicText(aviso, style = texto(26.sp, FontWeight.Black)) }
+        }
+
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = 34.dp)) {
+            val dur = estado.duracaoMs
+            val fracao = if (dur > 0) (estado.posicaoMs.toFloat() / dur).coerceIn(0f, 1f) else 0f
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0x40FFFFFF))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(fracao).background(Cores.Vagalume))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                BasicText(tempo(estado.posicaoMs), style = texto(14.sp, FontWeight.Bold, Cores.TextoSuave))
+                BasicText(if (dur > 0) tempo(dur) else "", style = texto(14.sp, FontWeight.Bold, Cores.TextoSuave))
+            }
+        }
+    }
+}
+
+private fun tempo(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600; val m = (s % 3600) / 60; val ss = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, ss) else "%d:%02d".format(m, ss)
+}
+
+/** Anel girando, calmo, enquanto o vídeo carrega. */
+@Composable
+fun Carregando(modifier: Modifier = Modifier) {
+    val giro = rememberInfiniteTransition(label = "giro")
+    val angulo by giro.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "angulo")
+    Canvas(modifier.size(56.dp).graphicsLayer { rotationZ = angulo }) {
+        drawArc(Cores.Vagalume, 0f, 260f, false, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+internal fun Aviso(icone: androidx.compose.ui.graphics.vector.ImageVector, frase: String) {
+    Box(Modifier.fillMaxSize().background(FundoNoite), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(120.dp).brilho(true, CircleShape).clip(CircleShape).background(Cores.NavyEscuro), contentAlignment = Alignment.Center) {
+                Icone(icone, Cores.Vagalume, 60.dp)
+            }
+            Spacer(Modifier.height(26.dp))
+            BasicText(frase, style = texto(20.sp, FontWeight.Black, Cores.TextoSuave))
+        }
+    }
+}
+
+/** Fim do vídeo: "ver de novo" + até 3 sugestões. Nada começa sozinho. */
+@Composable
+internal fun TelaFim(video: Video, sugestoes: List<Video>, sel: Int) {
+    Box(Modifier.fillMaxSize().background(Color(0xE6070B16))) {
+        Box(Modifier.fillMaxSize().background(FundoNoite.let { Brush.verticalGradient(listOf(Color(0x80070B16), Cores.Fundo)) }))
+        Row(
+            Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(26.dp),
+        ) {
+            val deNovo = sel == 0
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(118.dp).graphicsLayer { val e = if (deNovo) 1.08f else 1f; scaleX = e; scaleY = e }
+                        .brilho(deNovo, CircleShape).clip(CircleShape)
+                        .background(if (deNovo) Cores.Vagalume else Cores.Vidro)
+                        .then(if (deNovo) Modifier.border(3.dp, Color.White, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { Icone(Icones.DeNovo, if (deNovo) Cores.TextoEscuro else Cores.Texto, 56.dp) }
+                Spacer(Modifier.height(12.dp))
+                BasicText("Ver de novo", style = texto(14.sp, FontWeight.Black, if (deNovo) Cores.Texto else Cores.TextoSuave))
+            }
+            sugestoes.forEachIndexed { i, s ->
+                Capa(s.capa, s.titulo, sel == i + 1, 200.dp)
+            }
+        }
+    }
+}

@@ -1,0 +1,246 @@
+package app.vagalume.ui
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.vagalume.dados.Fileira
+import app.vagalume.dados.Item
+import app.vagalume.dados.ItemSerie
+import app.vagalume.dados.ItemVideo
+import app.vagalume.dados.Perfil
+import app.vagalume.dados.Repositorio
+import kotlinx.coroutines.delay
+
+enum class Zona { BARRA, DESTAQUE, CAPAS }
+
+/** Guarda onde a criança estava, para voltar ao mesmo lugar depois do vídeo. */
+class EstadoInicio {
+    var fileiraId by mutableStateOf<String?>(null)
+    val indices = mutableStateMapOf<String, Int>()
+    var zona by mutableStateOf(Zona.CAPAS)
+    var botao by mutableIntStateOf(0)
+
+    fun limpar() { fileiraId = null; indices.clear(); zona = Zona.CAPAS; botao = 0 }
+}
+
+private const val NOVO_MS = 7L * 86_400_000L
+
+@Composable
+fun TelaInicio(
+    repo: Repositorio,
+    perfil: Perfil,
+    estado: EstadoInicio,
+    aoAbrir: (Item) -> Unit,
+    agora: Long = System.currentTimeMillis(),
+) {
+    val versao = repo.versao
+    val fileiras = remember(versao, perfil.id) { repo.fileiras(perfil.id) }
+    if (fileiras.isEmpty()) { TelaVazia(); return }
+
+    val linha = fileiras.indexOfFirst { it.id == estado.fileiraId }.takeIf { it >= 0 } ?: 0
+    val fileira = fileiras[linha]
+    val indice = (estado.indices[fileira.id] ?: 0).coerceIn(0, fileira.itens.lastIndex)
+    val item = fileira.itens[indice]
+    val favorito = remember(versao, item.chave) { repo.ehFavorito(perfil.id, item) }
+
+    fun irParaLinha(nova: Int) { estado.fileiraId = fileiras[nova.coerceIn(0, fileiras.lastIndex)].id }
+    fun irParaIndice(novo: Int) { estado.indices[fileira.id] = novo.coerceIn(0, fileira.itens.lastIndex) }
+
+    val raiz = Modifier.fillMaxSize().background(FundoNoite).controleRemoto { t ->
+        when (estado.zona) {
+            Zona.CAPAS -> when (t) {
+                Tecla.ESQUERDA -> if (indice > 0) irParaIndice(indice - 1) else estado.zona = Zona.BARRA
+                Tecla.DIREITA -> irParaIndice(indice + 1)
+                Tecla.CIMA -> if (linha > 0) irParaLinha(linha - 1) else { estado.zona = Zona.DESTAQUE; estado.botao = 0 }
+                Tecla.BAIXO -> irParaLinha(linha + 1)
+                Tecla.OK, Tecla.PLAY_PAUSE -> aoAbrir(item)
+                else -> {}
+            }
+            Zona.BARRA -> when (t) {
+                Tecla.CIMA -> irParaLinha(linha - 1)
+                Tecla.BAIXO -> irParaLinha(linha + 1)
+                Tecla.DIREITA, Tecla.OK -> estado.zona = Zona.CAPAS
+                else -> {}
+            }
+            Zona.DESTAQUE -> when (t) {
+                Tecla.ESQUERDA -> if (estado.botao > 0) estado.botao-- else estado.zona = Zona.BARRA
+                Tecla.DIREITA -> if (estado.botao < 1) estado.botao++
+                Tecla.BAIXO -> estado.zona = Zona.CAPAS
+                Tecla.OK -> if (estado.botao == 0) aoAbrir(item) else repo.alternarFavorito(perfil.id, item)
+                Tecla.PLAY_PAUSE -> aoAbrir(item)
+                else -> {}
+            }
+        }
+        true
+    }
+
+    Box(raiz) {
+        Logo(Modifier.offset(28.dp, 20.dp))
+        FotoPerfil(perfil.foto, 36.dp, modifier = Modifier.align(Alignment.TopEnd).offset((-48).dp, 22.dp))
+
+        Destaque(item, favorito, estado.zona == Zona.DESTAQUE, estado.botao, agora)
+
+        BarraIcones(fileiras, linha, estado.zona == Zona.BARRA)
+
+        Column(Modifier.offset(92.dp, 318.dp)) {
+            Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Cores.Vagalume.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    Icone(Icones.porNome(fileira.icone), Cores.Vagalume, 12.dp)
+                }
+                Spacer(Modifier.width(7.dp))
+                BasicText(fileira.titulo, style = TituloFileira)
+            }
+            Crossfade(fileira.id, animationSpec = tween(160), label = "fileira") { id ->
+                val f = fileiras.firstOrNull { it.id == id } ?: fileira
+                LinhaDeCapas(f, if (id == fileira.id) indice else (estado.indices[id] ?: 0), estado.zona == Zona.CAPAS)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
+    val lista = remember(fileira.id) { LazyListState(firstVisibleItemIndex = (indice - 2).coerceAtLeast(0)) }
+    LaunchedEffect(fileira.id, indice) {
+        val primeiro = lista.firstVisibleItemIndex
+        if (indice < primeiro) lista.animateScrollToItem(indice)
+        else if (indice > primeiro + 2) lista.animateScrollToItem(indice - 2)
+    }
+    LazyRow(
+        state = lista,
+        userScrollEnabled = false,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+        modifier = Modifier.width(868.dp),
+    ) {
+        itemsIndexed(fileira.itens, key = { _, it -> it.chave }) { i, it ->
+            Capa(
+                imagem = it.capa,
+                nome = it.titulo,
+                selecionada = comFoco && i == indice,
+                largura = 245.dp,
+                progresso = (it as? ItemVideo)?.progresso,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int, agora: Long) {
+    // Espera um instante antes de trocar a imagem grande: rolar rápido não pesa no aparelho.
+    val fundo by produceState(item.fundo, item.fundo) { delay(120); value = item.fundo }
+    val forma = RoundedCornerShape(16.dp)
+    Box(Modifier.offset(100.dp, 68.dp).size(812.dp, 240.dp).clip(forma).background(Cores.NavyEscuro)) {
+        Crossfade(fundo, animationSpec = tween(220), label = "fundo") { Imagem(it, Modifier.fillMaxSize()) }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(0f to Color(0xF2070B16), 0.34f to Color(0xBF070B16), 0.62f to Color(0x00070B16)),
+            ),
+        )
+        Column(Modifier.padding(start = 32.dp, top = 30.dp).width(420.dp)) {
+            val novo = when (item) {
+                is ItemVideo -> agora - item.video.adicionadoEm < NOVO_MS
+                is ItemSerie -> item.episodios.any { agora - it.adicionadoEm < NOVO_MS }
+            }
+            if (novo) {
+                Row(
+                    Modifier.clip(CircleShape).background(Cores.Vagalume).padding(horizontal = 9.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icone(Icones.Estrela, Cores.TextoEscuro, 10.dp)
+                    Spacer(Modifier.width(5.dp))
+                    BasicText("Novo", style = texto(11.sp, FontWeight.Black, Cores.TextoEscuro))
+                }
+                Spacer(Modifier.height(10.dp))
+            } else Spacer(Modifier.height(4.dp))
+            BasicText(item.titulo, style = TituloGrande.copy(letterSpacing = (-1).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            val meta = when (item) {
+                is ItemVideo -> buildString {
+                    append("${item.video.duracaoMin} min")
+                    item.video.episodio?.let { append(" · Episódio $it") }
+                }
+                is ItemSerie -> "Série · ${item.episodios.size} episódios"
+            }
+            BasicText(meta, style = texto(13.sp, FontWeight.Bold, Cores.TextoSuave))
+            Spacer(Modifier.height(17.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Botao(Icones.Play, "Assistir", comFoco && botao == 0)
+                Botao(if (favorito) Icones.Coracao else Icones.CoracaoVazio, null, comFoco && botao == 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraIcones(fileiras: List<Fileira>, linha: Int, comFoco: Boolean) {
+    Column(Modifier.offset(26.dp, 150.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        fileiras.forEachIndexed { i, f ->
+            val atual = i == linha
+            val focado = atual && comFoco
+            val escala by animateFloatAsState(if (focado) 1.12f else 1f, tween(120), label = "barra")
+            Box(
+                Modifier.size(42.dp)
+                    .graphicsLayer { scaleX = escala; scaleY = escala }
+                    .brilho(focado, CircleShape)
+                    .clip(CircleShape)
+                    .background(if (atual) Cores.Vagalume else Color(0x14FFFFFF))
+                    .then(if (focado) Modifier.border(3.dp, Color.White, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icone(Icones.porNome(f.icone), if (atual) Cores.TextoEscuro else Color(0xB3E6ECFA), 19.dp)
+            }
+        }
+    }
+}
+
+/** Nada para mostrar ainda (catálogo vazio para este perfil). */
+@Composable
+fun TelaVazia() {
+    Box(Modifier.fillMaxSize().background(FundoNoite), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icone(Icones.Lua, Cores.Vagalume, 64.dp)
+            Spacer(Modifier.height(18.dp))
+            BasicText("Logo, logo tem vídeo aqui", style = texto(20.sp, FontWeight.Black, Cores.TextoSuave))
+        }
+    }
+}
