@@ -1,11 +1,6 @@
-Fase 4: painel dos pais no celular.
+Correção: vídeo colocado pelo celular não aparecia na TV.
 
-- Botão ☰ (menu) do controle mostra um QR code na TV. Aponte a câmera do celular e crie um PIN.
-- Cole um link do YouTube (ou de um arquivo .mp4): o painel puxa nome e capa sozinho e o vídeo aparece na TV na hora.
-- Cole o link de uma playlist do YouTube e ela vira uma série inteira, com os episódios em ordem.
-- Avisa quando um vídeo não deixa tocar fora do YouTube, ou quando já está no app.
-- Categorias com ícones, ordem das fileiras (arrastando), destaque do topo, quem pode ver cada vídeo, esconder sem apagar.
-- Perfis com nome e foto (ficam só na TV). O segundo perfil começa desligado.
-- Backup e restauração num arquivo; botão para apagar os vídeos de exemplo.
-- A TV procura versão nova sozinha e o painel instala com um toque (a TV confirma antes).
-- A TV abre no destaque escolhido; o YouTube abre em português quando o vídeo tem legenda.
+- A TV mostrava as capas de antes e deixava os vídeos novos escondidos fora da tela, à esquerda. Agora, quando chega um vídeo pelo painel, a TV vai sozinha até ele e já deixa a capa escolhida.
+- Se a TV estiver na tela do QR, ela volta sozinha para o Início quando chega vídeo novo.
+- No painel, depois de ler o link aparece "Ainda não está na TV" e o botão "Colocar na TV" fica sempre à vista, preso em cima da barra de baixo.
+- Se você tentar sair sem tocar em "Colocar na TV", o painel pergunta antes.

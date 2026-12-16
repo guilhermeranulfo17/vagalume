@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -69,7 +70,12 @@ fun AppVagalume(
                     is ItemVideo -> ir(Tela.Player(item.video.id))
                 }
             }, aoVazio = { TelaPainel(infoPainel, aoVoltar = null) })
-            Tela.Painel -> TelaPainel(infoPainel, aoVoltar = { voltar() })
+            Tela.Painel -> {
+                // Chegou vídeo novo pelo celular: a TV sai do QR sozinha e mostra o Início.
+                val versaoAoAbrir = remember { versao }
+                LaunchedEffect(versao) { if (versao != versaoAoAbrir) voltar() }
+                TelaPainel(infoPainel, aoVoltar = { voltar() })
+            }
             is Tela.Serie -> {
                 val serie = repo.catalogo.serie(atual.id)
                 if (serie == null) voltar() else TelaSerie(repo, perfil, serie) { v -> ir(Tela.Player(v.id)) }

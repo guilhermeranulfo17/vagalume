@@ -137,7 +137,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
-- Fase 4 (Painel): **v0.4.0 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel).
+- Fase 4 (Painel): **v0.4.1 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer.
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -173,6 +173,7 @@ Um único app Android no Fire Stick faz tudo:
 15. **Atualização:** a TV consulta a Release mais nova no GitHub (ao abrir e a cada 6 h); o pai instala pelo painel; o app confere a assinatura antes de abrir o instalador. Precisa da permissão "Instalar apps desconhecidos" para o Vagalume (uma vez).
 16. **Áudio do título gravado pelo pai** fica para a fase 6, junto com a fala dos títulos (navegador em http não deixa gravar microfone; vai por arquivo).
 17. Ambiente "vagalume" também libera `www.youtube.com`, `i.ytimg.com`, `s.ytimg.com` para testar o painel aqui.
+18. **Vídeo novo pelo painel:** a TV vai sozinha até a capa dele (e sai da tela do QR). A fileira confere a rolagem quando a lista muda (a lista com chaves guardava a posição antiga e escondia o novo).
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

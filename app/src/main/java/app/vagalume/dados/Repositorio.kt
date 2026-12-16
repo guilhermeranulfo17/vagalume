@@ -23,6 +23,9 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
 
     fun videosDo(perfil: String) = catalogo.videos.filter { visivel(it, perfil) }
 
+    /** O vídeo mais recente que este perfil pode ver (para a TV ir até ele quando chega). */
+    fun maisNovo(perfil: String): Video? = videosDo(perfil).maxByOrNull { it.adicionadoEm }
+
     fun progresso(perfil: String, videoId: String) = memoria.progresso(perfil, videoId)
 
     fun salvarProgresso(perfil: String, videoId: String, posicaoMs: Long, duracaoMs: Long) {

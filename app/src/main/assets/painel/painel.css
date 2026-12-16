@@ -80,6 +80,8 @@ h2 { font-size: 18px; font-weight: 900; margin: 26px 0 10px; }
 .btn.forte { background: var(--vagalume); color: #1B1B10; box-shadow: 0 0 18px rgba(255, 226, 122, .3); }
 .btn.perigo { background: rgba(255, 138, 122, .14); color: var(--perigo); }
 .btn.largo { width: 100%; }
+/* "Colocar na TV" fica sempre à vista, logo acima da barra de baixo */
+.btn.fixo { position: sticky; bottom: calc(92px + var(--baixo)); z-index: 6; margin-top: 18px; min-height: 56px; font-size: 17px; box-shadow: 0 0 0 6px var(--fundo), 0 0 26px rgba(255, 226, 122, .45); }
 .btn.pequeno { min-height: 38px; padding: 0 14px; font-size: 14px; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn:active:not(:disabled) { transform: scale(.98); }
@@ -242,3 +244,5 @@ select.entrada { appearance: none; -webkit-appearance: none; background-image: l
 @keyframes aparecer { from { opacity: 0; } }
 @keyframes subir { from { transform: translateY(40px); opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.alerta.falta { background: rgba(255, 226, 122, .14); color: var(--vagalume); border-color: rgba(255, 226, 122, .4); }

@@ -149,6 +149,7 @@ function logo() { return el("div.logo", {}, "vagalume", el("i")); }
 
 function desenhar() {
   fecharTodas();
+  estado.pendente = false;
   if (!estado.entrou) return telaEntrar();
   const conteudo = el("main");
   const telas = { videos: telaVideos, adicionar: telaAdicionar, inicio: telaInicioTv, perfis: telaPerfis, mais: telaMais };
@@ -164,7 +165,11 @@ function topo() {
 
 function navegacao() {
   const item = (aba, ic, nome, extra) => el("button" + (estado.aba === aba ? ".ativo" : "") + (extra || ""), {
-    onclick: () => { estado.aba = aba; if (aba !== "adicionar") estado.serieParaAdicionar = null; desenhar(); }, "aria-label": nome,
+    onclick: async () => {
+      if (estado.pendente && aba !== estado.aba && !(await confirmar("Ainda não foi para a TV", "Você leu o link, mas não tocou em \"Colocar na TV\". Se sair agora, o vídeo não entra.", "Sair sem colocar", true))) return;
+      estado.pendente = false;
+      estado.aba = aba; if (aba !== "adicionar") estado.serieParaAdicionar = null; desenhar();
+    }, "aria-label": nome,
   }, extra ? el("span.bola", {}, icone(ic)) : icone(ic), nome);
   return el("nav.nav", {},
     item("videos", "videos", "Vídeos"),
@@ -418,6 +423,14 @@ function fecharJanela(valor) {
 }
 function fecharTodas() { while (pilhaJanelas.length) fecharJanela(); }
 
+// Aviso que aparece logo depois de ler um link: ainda falta salvar.
+function falta(botao) {
+  return el("div.alerta.falta", {}, icone("alerta"),
+    el("span", {}, el("b", {}, "Ainda não está na TV. "), "Confira abaixo e toque em ", el("b", {}, "\"" + botao + "\""), "."));
+}
+
+window.addEventListener("beforeunload", (e) => { if (estado.pendente) { e.preventDefault(); e.returnValue = ""; } });
+
 function confirmar(titulo, texto, sim, perigo) {
   return new Promise((resolve) => {
     abrirJanela(titulo, el("p.dica", {}, texto),
@@ -613,6 +626,7 @@ function telaAdicionar(main) {
     const url = campo.value.trim();
     if (!url || url === ultimo) return;
     ultimo = url;
+    estado.pendente = false;
     ler.disabled = true;
     trocar(resultado, el("div.carregando", {}, el("div.girando")));
     try {
@@ -664,7 +678,7 @@ function formularioVideo(caixa, r, serieFixa) {
     teste.addEventListener("error", () => teste.replaceWith(el("div.alerta", {}, icone("alerta"), "Esse vídeo não abriu no celular. Pode ser que não abra na TV também. Confira o link.")));
   }
 
-  const salvar = el("button.btn.forte.largo", { onclick: async () => {
+  const salvar = el("button.btn.forte.largo.fixo", { onclick: async () => {
     salvar.disabled = true;
     const corpo = {
       titulo: titulo.value, fonte: youtube ? "YOUTUBE" : "ARQUIVO", endereco: youtube ? r.id : r.url, capa,
@@ -675,6 +689,7 @@ function formularioVideo(caixa, r, serieFixa) {
     if ((corpo.serie || novaSerie) && ep.value !== "") corpo.episodio = Number(ep.value);
     try {
       await api("POST", "/api/videos", corpo);
+      estado.pendente = false;
       await carregarTudo();
       avisar("Pronto! Já está na TV.");
       const campo = $("main textarea"); if (campo) { campo.value = ""; campo.focus(); }
@@ -682,7 +697,9 @@ function formularioVideo(caixa, r, serieFixa) {
     } catch (e) { avisar(e.message, true); salvar.disabled = false; }
   } }, icone("tv"), "Colocar na TV");
 
+  estado.pendente = true;
   trocar(caixa, 
+    falta("Colocar na TV"),
     el("div.caixa", {},
       el("div.previa", {}, capaImg, el("div.info", {}, el("b", {}, r.titulo || "Vídeo"), el("span.miuda", {}, youtube ? r.canal || "YouTube" : "Arquivo de vídeo"))),
       teste),
@@ -790,7 +807,7 @@ async function formularioPlaylist(caixa, r, serieFixa) {
     const caixinha = el("input", { type: "checkbox", checked: true, style: "width:22px;height:22px;accent-color:#FFE27A", onchange: (e) => { e.target.checked ? marcados.add(b.id) : marcados.delete(b.id); contar(); } });
     return el("li", {}, caixinha, el("img", { src: b.capa, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }), el("div.t", {}, (i + 1) + ". " + b.tituloLimpo));
   }));
-  const salvar = el("button.btn.forte.largo", {});
+  const salvar = el("button.btn.forte.largo.fixo", {});
   function contar() { trocar(salvar, icone("tv"), "Colocar " + marcados.size + (marcados.size === 1 ? " vídeo" : " vídeos") + " na TV"); salvar.disabled = !marcados.size; }
   contar();
 
@@ -805,14 +822,17 @@ async function formularioPlaylist(caixa, r, serieFixa) {
     else if (comoSerie.valor()) corpo.novaSerie = { titulo: nomeSerie.value || r.titulo || "Série", capa: escolhidos[0] && escolhidos[0].capa };
     try {
       const res = await api("POST", "/api/videos/lote", corpo);
+      estado.pendente = false;
       await carregarTudo();
       avisar(res.criados + (res.criados === 1 ? " vídeo foi" : " vídeos foram") + " para a TV!");
       estado.aba = "videos"; estado.serieParaAdicionar = null; desenhar();
     } catch (e) { avisar(e.message, true); salvar.disabled = false; }
   });
 
+  estado.pendente = true;
   trocar(caixa, 
-    el("div.caixa", {}, el("div.previa", {}, el("div.img", {}, imagem(r.capa)), el("div.info", {}, el("b", {}, r.titulo || "Playlist"), el("span.miuda", {}, bons.length + " vídeos prontos para a TV")))),
+    falta("Colocar na TV"),
+    el("div.caixa", {}, el("div.previa", {}, el("div.img", {}, imagem(r.capa)), el("div.info", {}, el("b", {}, r.titulo || "Playlist"), el("span.miuda", {}, bons.length + (bons.length === 1 ? " vídeo encontrado" : " vídeos encontrados"))))),
     ruins ? el("div.alerta", {}, icone("alerta"), ruins + (ruins === 1 ? " vídeo não pode" : " vídeos não podem") + " tocar fora do YouTube (ou foram apagados). Eles ficam de fora.") : null,
     serieFixa ? null : el("div.caixa", {}, comoSerie), serieFixa ? null : campoNome,
     el("label.campo", {}, el("span", {}, "Categorias"), cats),

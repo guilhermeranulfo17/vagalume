@@ -61,8 +61,15 @@ class EstadoInicio {
     /** Mostrando o destaque escolhido pelo pai (logo ao abrir), em vez da capa focada. */
     var vendoDestaque by mutableStateOf(false)
     var iniciado = false
+    /** Hora do vídeo mais novo que a TV já mostrou (-1 = ainda não sabe). */
+    var ultimoNovo = -1L
 
-    fun limpar() { fileiraId = null; indices.clear(); zona = Zona.CAPAS; botao = 0; vendoDestaque = false; iniciado = false }
+    fun limpar() { fileiraId = null; indices.clear(); zona = Zona.CAPAS; botao = 0; vendoDestaque = false; iniciado = false; ultimoNovo = -1L }
+}
+
+private fun Item.contem(videoId: String) = when (this) {
+    is ItemVideo -> video.id == videoId
+    is ItemSerie -> episodios.any { it.id == videoId }
 }
 
 private const val NOVO_MS = 7L * 86_400_000L
@@ -86,6 +93,19 @@ fun TelaInicio(
         estado.iniciado = true
         if (destaque != null) { estado.zona = Zona.DESTAQUE; estado.botao = 0; estado.vendoDestaque = true }
     }
+    // Chegou vídeo novo pelo painel: a TV vai até ele (primeira capa da fileira onde ele entrou).
+    val novo = remember(versao, perfil.id) { repo.maisNovo(perfil.id) }
+    val horaNovo = novo?.adicionadoEm ?: 0L
+    if (estado.ultimoNovo >= 0 && horaNovo > estado.ultimoNovo && novo != null) {
+        val alvo = fileiras.firstOrNull { f -> f.itens.any { it.contem(novo.id) } }
+        if (alvo != null) {
+            estado.fileiraId = alvo.id
+            estado.indices[alvo.id] = alvo.itens.indexOfFirst { it.contem(novo.id) }
+            estado.zona = Zona.CAPAS
+            estado.vendoDestaque = false
+        }
+    }
+    estado.ultimoNovo = maxOf(estado.ultimoNovo, horaNovo)
     if (estado.vendoDestaque && (destaque == null || estado.zona != Zona.DESTAQUE)) estado.vendoDestaque = false
 
     val linha = fileiras.indexOfFirst { it.id == estado.fileiraId }.takeIf { it >= 0 } ?: 0
@@ -153,7 +173,8 @@ fun TelaInicio(
 @Composable
 private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
     val lista = remember(fileira.id) { LazyListState(firstVisibleItemIndex = (indice - 2).coerceAtLeast(0)) }
-    LaunchedEffect(fileira.id, indice) {
+    // A lista muda quando o painel coloca vídeo novo no começo: confere de novo se a capa escolhida está à vista.
+    LaunchedEffect(fileira.id, indice, fileira.itens.size, fileira.itens.firstOrNull()?.chave) {
         val primeiro = lista.firstVisibleItemIndex
         if (indice < primeiro) lista.animateScrollToItem(indice)
         else if (indice > primeiro + 2) lista.animateScrollToItem(indice - 2)
