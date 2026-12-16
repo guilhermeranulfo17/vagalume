@@ -39,6 +39,8 @@ class PainelTest {
         override fun video(id: String) = when (id) {
             "bloqueado00" -> Info("", "", "https://i.ytimg.com/vi/$id/hqdefault.jpg", Status.NAO_INCORPORA)
             "naoexiste00" -> Info("", "", "", Status.NAO_ACHOU)
+            "lunaescova1" -> Info("O SHOW DA LUNA! Episódio Completo 🌙 A Escova | T1 E5 | Desenho Animado", "O Show da Luna", "https://i.ytimg.com/vi/$id/hqdefault.jpg", Status.OK)
+            "moanafilme1" -> Info("Moana | Filme Completo Dublado", "Canal", "https://i.ytimg.com/vi/$id/hqdefault.jpg", Status.OK)
             else -> Info("Vídeo $id (Official Video) #kids", "Canal", "https://i.ytimg.com/vi/$id/maxresdefault.jpg", Status.OK)
         }
         override fun playlist(id: String) = Info("Lista $id", "Canal", "https://i.ytimg.com/vi/x/hqdefault.jpg", Status.OK)
@@ -382,5 +384,76 @@ class PainelTest {
         assertEquals(false, loja.catalogo.autoplay)
         assertTrue(Painel.hostPermitido("vagalume.local:8765"))
         assertFalse(Painel.hostPermitido("vagalume.com:8765"))
+    }
+
+    @Test fun linkVemComNomeArrumadoSerieEFilme() {
+        val k = criarPinEEntrar()
+        val luna = pedir("POST", "/api/link", """{"url":"https://youtu.be/lunaescova1"}""", k).json
+        assertEquals("A Escova", luna.getString("titulo"))
+        assertTrue(luna.getString("original").startsWith("O SHOW DA LUNA"))
+        assertEquals("O Show da Luna", luna.getJSONObject("serieSugerida").getString("titulo"))
+        assertTrue(luna.getJSONObject("serieSugerida").isNull("id"))
+        assertEquals(5, luna.getInt("episodio"))
+        assertFalse(luna.getBoolean("filmeNoNome"))
+        val moana = pedir("POST", "/api/link", """{"url":"https://youtu.be/moanafilme1"}""", k).json
+        assertEquals("Moana", moana.getString("titulo"))
+        assertTrue(moana.getBoolean("filmeNoNome"))
+        assertTrue(moana.isNull("serieSugerida"))
+    }
+
+    @Test fun arrumarNomesDoQueJaEstaNaTv() {
+        val k = criarPinEEntrar()
+        var n = 0
+        fun criar(titulo: String, extra: JSONObject.() -> Unit = {}): String {
+            val o = JSONObject().put("titulo", titulo).put("fonte", "YOUTUBE").put("endereco", "cccccccccc" + (n++)).apply(extra)
+            val r = pedir("POST", "/api/videos", o.toString(), k)
+            assertEquals(r.corpo, 200, r.codigo)
+            return r.json.getString("id")
+        }
+        val serie = pedir("POST", "/api/series", """{"titulo":"Bluey | Episódios Completos"}""", k).json.getString("id")
+        val ep = criar("Bluey - Episódio Completo | Ônibus | Desenho Animado") { put("serie", serie) }
+        val solto = criar("BLUEY | Os Bombeiros | Episódio Completo")
+        val longa = criar("A Grande Aventura") { put("duracaoMin", 85) }
+        val limpo = criar("Meu vídeo")
+
+        val sugestoes = pedir("POST", "/api/organizar", """{"aplicar":false}""", k).json.getJSONArray("mudancas")
+        val chaves = (0 until sugestoes.length()).map { sugestoes.getJSONObject(it).getString("chave") }
+        assertTrue(chaves.contains("s:$serie:nome"))
+        assertTrue(chaves.contains("v:$ep:nome"))
+        assertTrue(chaves.contains("v:$longa:filme"))
+        assertFalse(chaves.any { it.contains(limpo) })
+        // Nada muda só de olhar.
+        assertEquals("Bluey | Episódios Completos", loja.catalogo.serie(serie)!!.titulo)
+
+        assertTrue(chaves.contains("v:$solto:serie"))
+        // Aplica tudo menos o filme.
+        val semFilme = chaves.filter { !it.endsWith(":filme") }
+        val r = pedir("POST", "/api/organizar", JSONObject().put("aplicar", true).put("chaves", org.json.JSONArray(semFilme)).toString(), k)
+        assertEquals(200, r.codigo)
+        assertEquals("Bluey", loja.catalogo.serie(serie)!!.titulo)
+        assertEquals("Ônibus", loja.catalogo.video(ep)!!.titulo)
+        assertTrue(loja.catalogo.categorias.none { it.nome == "Filmes" })
+
+        // Na segunda olhada só sobra o filme.
+        val depois = pedir("POST", "/api/organizar", """{"aplicar":false}""", k).json.getJSONArray("mudancas")
+        val chaves2 = (0 until depois.length()).map { depois.getJSONObject(it).getString("chave") }
+        assertEquals(listOf("v:$longa:filme"), chaves2)
+        pedir("POST", "/api/organizar", JSONObject().put("aplicar", true).put("chaves", org.json.JSONArray(chaves2)).toString(), k)
+        val v = loja.catalogo.video(solto)!!
+        assertEquals("Os Bombeiros", v.titulo)
+        assertEquals(serie, v.serieId)
+        val filmes = loja.catalogo.categorias.first { it.nome == "Filmes" }
+        assertEquals("claquete", filmes.icone)
+        assertTrue(filmes.id in loja.catalogo.video(longa)!!.categorias)
+        // Segunda vez: nada a fazer.
+        assertEquals(0, pedir("POST", "/api/organizar", """{"aplicar":false}""", k).json.getJSONArray("mudancas").length())
+    }
+
+    @Test fun playlistTiraONomeDaSerieDosEpisodios() {
+        val k = criarPinEEntrar()
+        val corpo = JSONObject().put("novaSerie", JSONObject().put("titulo", "Bluey")).put("fonte", "YOUTUBE")
+            .put("videos", org.json.JSONArray(listOf(JSONObject().put("titulo", "Bluey | Ônibus").put("endereco", "bbbbbbbbbb1")))).toString()
+        assertEquals(200, pedir("POST", "/api/videos/lote", corpo, k).codigo)
+        assertEquals("Ônibus", loja.catalogo.videos.first { it.endereco == "bbbbbbbbbb1" }.titulo)
     }
 }

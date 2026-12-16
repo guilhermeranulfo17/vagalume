@@ -1,5 +1,5 @@
-Painel sempre no ar e próximo vídeo automático.
+Nomes organizados e fileira de Filmes.
 
-- O painel no celular abre com a TV ligada, mesmo com o Vagalume fora da tela ou a TV no descanso. Liga sozinho quando a TV liga.
-- Endereço fixo para salvar no celular: vagalume.local:8765 (não muda quando o roteador troca o número da TV).
-- Fim do vídeo: o próximo episódio (ou um parecido) começa sozinho depois de 10 segundos, com um anel amarelo se fechando. Setas cancelam. Desliga no painel: Na TV → Fim do vídeo.
+- Ao colar um link, o nome já vem limpo: sai "episódio completo", "desenho animado", nome do canal, emoji, tudo maiúsculo.
+- Se for episódio, a série e o número já vêm escolhidos. Se for filme, vai sozinho para a fileira Filmes (com ícone de claquete).
+- Vídeos → Arrumar nomes: organiza o que já está na TV. Você vê o antes e o depois e desmarca o que não quiser.

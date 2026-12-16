@@ -60,6 +60,7 @@ object Icones {
         Traco("M18.5 13.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"),
         Traco("M18 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"),
     )
+    val Claquete = criar("claquete", Traco("M3 10h18v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"), Traco("M2.6 6.2l16.6-3.4.8 3.9-16.6 3.4z"))
     val Cadeado = criar("cadeado", Traco("M5 11h14v10H5z"), Traco("M8 11V8a4 4 0 0 1 8 0v3", true))
     val Lua = criar("lua", Traco("M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"))
     val SemInternet = criar(
@@ -129,6 +130,7 @@ object Icones {
         "sol" -> Sol
         "dino" -> Dino
         "pincel" -> Pincel
+        "claquete" -> Claquete
         else -> Estrela
     }
 }

@@ -139,7 +139,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
 - Fase 4 (Painel): **aprovada** (o dono liberou a fase 5 com "Pode começar", 16/12/2026). Histórico: a v0.4.1 corrige vídeo novo escondido fora da tela; v0.4.2 capas do YouTube; v0.4.3 legenda no ↑/↓ e nome na tela; v0.4.4 assinatura no Android 9 (quem tem até a 0.4.3 atualiza uma vez pelo Downloader); v0.4.5 e v0.4.6 rodadas noturnas (desempenho, visual, fala dos títulos, internet caída, Voltar seguro, diagnóstico).
-- Fase 5 (Controle dos pais): **v0.5.2 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
+- Fase 5 (Controle dos pais): **v0.5.3 publicada; aguardando o dono testar** (0.5.3: nomes arrumados, filmes e "Arrumar nomes") — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -202,6 +202,9 @@ Um único app Android no Fire Stick faz tudo:
 42. **Painel sempre no ar:** `sistema/ServicoPainel.kt` é um serviço em primeiro plano (liga com o app e quando a TV liga, `AoLigarTv`) que segura o processador e o Wi-Fi acordados, para o celular achar a TV mesmo com o Vagalume fora da tela ou a TV no descanso. TV desligada da tomada continua sem painel.
 43. **Endereço fixo `vagalume.local`:** `sistema/Mdns.kt` responde a esse nome na rede de casa (mDNS, como impressoras), então o atalho do celular não quebra quando o roteador troca o número da TV. O Host `vagalume.local` é aceito pelo painel. O QR continua com o número (funciona sempre). Se o mDNS falhar no aparelho, plano B: reservar o IP da TV no roteador.
 44. **Próximo automático:** `autoplay` no catálogo (padrão ligado), contagem `CONTAGEM_SEG` = 10 s na `TelaFim`; não começa se o tempo de tela acabou.
+45. **Nomes arrumados sem IA** (pedido do dono, 16/12/2026): regras na própria TV (`painel/Nomes.kt`), sem serviço de fora (IA custaria dinheiro e mandaria os dados para fora de casa). Tira enfeites do YouTube, acha série (uma que já existe, o canal ou o primeiro pedaço quando tem "episódio"), temporada/episódio e arruma TUDO MAIÚSCULO. `/api/link` devolve `titulo` arrumado, `original`, `serieSugerida`, `episodio`, `filmeNoNome`, `compilacao`. Na importação de playlist, o nome da série sai do nome do episódio.
+46. **Filme:** nome com "filme"/"the movie", ou 40 min ou mais sem cara de série nem de compilação ("compilação", "1 hora de..."). A duração do YouTube vem do player oficial escondido no celular (`duracaoYoutube`); a TV também aprende ao tocar. Vai para a categoria "Filmes" (criada sozinha, ícone `claquete`).
+47. **Arrumar nomes:** `POST /api/organizar` com `aplicar:false` só lista; com `aplicar:true` e as `chaves` marcadas, aplica recalculando sobre o catálogo do momento. Vídeos de exemplo ficam de fora. Vídeo solto com série que ainda não existe não perde o nome da série.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

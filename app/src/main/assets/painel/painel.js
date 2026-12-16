@@ -19,6 +19,7 @@ const ICONES = {
   sol: [["M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0"], ["M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7", 1]],
   dino: [["M3.5 20v-4c0-3 2-5 5-5h4V6c0-1.7 1.3-3 3-3h2c1.7 0 3 1.3 3 3v1.5h-4V12c0 3-1.5 5-3.5 6v2H10v-2H7.5v2z"]],
   pincel: [["M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.4 1.7-1.4H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3z"]],
+  claquete: [["M3 10h18v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"], ["M2.6 6.2l16.6-3.4.8 3.9-16.6 3.4z"]],
   // ícones só do painel
   videos: [["M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z", 1], ["M10 9v6l5-3z"]],
   mais: [["M12 5v14M5 12h14", 1]],
@@ -39,7 +40,7 @@ const ICONES = {
   brilho: [["M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"], ["M18.5 13.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"], ["M18 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"]],
   relogio: [["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", 1], ["M12 7v5l3 2", 1]],
 };
-const ICONES_CATEGORIA = ["pata", "livro", "musica", "estrela", "lua", "coracao", "carro", "bola", "foguete", "flor", "peixe", "sol", "dino", "pincel"];
+const ICONES_CATEGORIA = ["pata", "livro", "musica", "estrela", "lua", "coracao", "carro", "bola", "foguete", "flor", "peixe", "sol", "dino", "pincel", "claquete"];
 
 function icone(nome) {
   const ns = "http://www.w3.org/2000/svg";
@@ -235,7 +236,8 @@ function semAcento(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, ""
 
 function telaVideos(main) {
   const d = estado.dados;
-  main.append(el("h1", {}, "Vídeos"));
+  main.append(el("div.titulo-acao", {}, el("h1", {}, "Vídeos"),
+    d.videos.some((v) => !v.teste) ? el("button.btn.pequeno", { onclick: arrumarNomes }, icone("brilho"), "Arrumar nomes") : null));
   const semTempo = el("div");
   main.append(semTempo);
   avisoSemTempo(semTempo);
@@ -291,6 +293,41 @@ function telaVideos(main) {
   preencher();
 }
 
+/** Mostra o que dá para organizar (nomes, episódio solto, filmes) e aplica só o que o pai deixar marcado. */
+async function arrumarNomes() {
+  const corpo = el("div", {}, el("div.carregando", {}, el("div.girando")));
+  abrirJanela("Arrumar nomes", corpo);
+  let r;
+  try { r = await api("POST", "/api/organizar", { aplicar: false }); }
+  catch (e) { trocar(corpo, el("div.alerta", {}, icone("alerta"), e.message)); return; }
+  if (!r.mudancas.length) {
+    trocar(corpo, el("div.vazio-grande", {}, el("div.lua", {}, icone("check")), "Está tudo organizado."));
+    return;
+  }
+  const marcadas = new Set(r.mudancas.map((m) => m.chave));
+  const rotulo = { nome: "Nome", serie: "Nome da série", "serie-de": "Entra na série", filme: "Vai para Filmes" };
+  const botao = el("button.btn.forte.largo", {});
+  const contar = () => { trocar(botao, icone("check"), "Arrumar " + marcadas.size + (marcadas.size === 1 ? " item" : " itens")); botao.disabled = !marcadas.size; };
+  const lista = el("ul.lista-eps.arrumar", {}, r.mudancas.map((m) => el("li", {},
+    el("input", { type: "checkbox", checked: true, style: "width:22px;height:22px;accent-color:#FFE27A;flex:none", onchange: (e) => { e.target.checked ? marcadas.add(m.chave) : marcadas.delete(m.chave); contar(); } }),
+    m.capa ? imagem(m.capa, "") : null,
+    el("div.t", {}, el("small", {}, rotulo[m.tipo] || ""), el("s", {}, m.de), el("b", {}, m.tipo === "filme" ? "→ fileira Filmes" : "→ " + m.para)))));
+  contar();
+  botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    try {
+      const res = await api("POST", "/api/organizar", { aplicar: true, chaves: [...marcadas] });
+      await carregarTudo();
+      fecharJanela();
+      avisar(res.feitas ? "Pronto! A TV já está organizada." : "Nada mudou.");
+      desenhar();
+    } catch (e) { avisar(e.message, true); botao.disabled = false; }
+  });
+  trocar(corpo,
+    el("p.dica", {}, "Tirei dos nomes o que veio do YouTube e só atrapalha (\"episódio completo\", \"desenho animado\", nome do canal...). Desmarque o que não quiser."),
+    lista, el("div", { style: "height:12px" }), botao);
+}
+
 function cartaoVideo(v) {
   const destaque = estado.dados.destaque === "v:" + v.id;
   return el("div.capa" + (v.publicado ? "" : ".escondido"), { onclick: () => editarVideo(v.id), role: "button", tabindex: 0 },
@@ -335,6 +372,7 @@ function chipsCategorias(selecionadas) {
   }
   pintar();
   caixa.valor = () => [...sel];
+  caixa.marcar = (id, sim) => { sim ? sel.add(id) : sel.delete(id); pintar(); };
   return caixa;
 }
 
@@ -652,6 +690,10 @@ function formularioVideo(caixa, r, serieFixa) {
   let novaSerie = null;
   const capaImg = el("div.img", {}, imagem(capa));
   const titulo = el("input.entrada", { value: r.titulo || "", maxlength: 120, placeholder: "Nome que aparece na TV" });
+  const original = r.original && r.original !== r.titulo
+    ? el("p.dica.original", {}, "Arrumei o nome. No link estava: ", el("i", {}, r.original), " ",
+        el("a", { href: "#", onclick: (e) => { e.preventDefault(); titulo.value = r.original; original.remove(); } }, "Usar o original"))
+    : null;
   const cats = chipsCategorias([]);
   const perfis = chipsPerfis([]);
   const ep = el("input.entrada", { type: "number", inputmode: "numeric", min: 0, placeholder: "Automático" });
@@ -666,8 +708,45 @@ function formularioVideo(caixa, r, serieFixa) {
       } else serie.value = "";
     } else if (valor !== "__criar") novaSerie = null;
     campoEp.style.display = serie.value ? "" : "none";
+    if (serie.value) mudarFilme(false);
   });
   const destaque = interruptor("Destaque do topo", "Aparece grande quando a TV abre.", false);
+
+  // Série percebida no nome ("Bluey | Ônibus" → série Bluey). O pai pode trocar.
+  const sugerida = !serieFixa && r.serieSugerida;
+  if (sugerida) {
+    if (sugerida.id) serie.value = sugerida.id;
+    else {
+      novaSerie = { titulo: sugerida.titulo, capa };
+      serie.insertBefore(el("option", { value: "__criar" }, sugerida.titulo + " (nova)"), serie.lastChild);
+      serie.value = "__criar";
+    }
+    campoEp.style.display = "";
+  }
+  if (r.episodio && (serieFixa || sugerida)) ep.value = r.episodio;
+
+  // Filme: pelo nome ("Filme completo") ou pela duração (40 min ou mais, sem cara de série).
+  const filme = interruptor("É um filme", "Vai para a fileira Filmes na TV.", false);
+  const caixaFilme = filme.querySelector("input");
+  let filmeMexido = false;
+  function mudarFilme(sim) {
+    caixaFilme.checked = sim;
+    const id = r.categoriaFilmes || (estado.dados.categorias.find((c) => ["filmes", "filme", "cinema"].includes(semAcento(c.nome.trim()))) || {}).id;
+    if (id) cats.marcar(id, sim);
+  }
+  caixaFilme.addEventListener("change", () => {
+    filmeMexido = true;
+    mudarFilme(caixaFilme.checked);
+    if (caixaFilme.checked && serie.value && !serieFixa) { serie.value = ""; novaSerie = null; campoEp.style.display = "none"; }
+  });
+  const pareceFilme = (min) => !serieFixa && (r.filmeNoNome || (!r.compilacao && !r.serieSugerida && !r.episodio && min >= 40));
+  if (pareceFilme(0)) mudarFilme(true);
+  if (youtube) duracaoYoutube(r.id).then((seg) => {
+    if (!seg) return;
+    duracaoMin = Math.max(1, Math.round(seg / 60));
+    if (!filmeMexido && pareceFilme(duracaoMin)) mudarFilme(true);
+    if (infoDuracao) infoDuracao.textContent = (youtube ? r.canal || "YouTube" : "Arquivo") + " · " + duracaoMin + " min";
+  });
 
   const avisos = [];
   if (youtube && !r.incorporavel) avisos.push(el("div.alerta", {}, icone("alerta"), "O dono desse vídeo não deixa ele tocar fora do YouTube. Na TV ele provavelmente não vai abrir. Procure outra versão do mesmo vídeo."));
@@ -679,15 +758,24 @@ function formularioVideo(caixa, r, serieFixa) {
   let teste = null;
   if (!youtube) {
     teste = el("video", { src: r.url, preload: "metadata", controls: true, playsinline: true, muted: true, style: "width:100%;border-radius:14px;background:#000;margin-top:12px;max-height:220px" });
-    teste.addEventListener("loadedmetadata", () => { if (isFinite(teste.duration)) duracaoMin = Math.max(1, Math.round(teste.duration / 60)); });
+    teste.addEventListener("loadedmetadata", () => {
+      if (!isFinite(teste.duration)) return;
+      duracaoMin = Math.max(1, Math.round(teste.duration / 60));
+      if (!filmeMexido && pareceFilme(duracaoMin)) mudarFilme(true);
+    });
     teste.addEventListener("error", () => teste.replaceWith(el("div.alerta", {}, icone("alerta"), "Esse vídeo não abriu no celular. Pode ser que não abra na TV também. Confira o link.")));
   }
 
   const salvar = el("button.btn.forte.largo.fixo", { onclick: async () => {
     salvar.disabled = true;
+    let categorias = cats.valor();
+    if (caixaFilme.checked) {
+      try { const id = await categoriaFilmes(); if (id && !categorias.includes(id)) categorias.push(id); }
+      catch (e) { avisar(e.message, true); salvar.disabled = false; return; }
+    }
     const corpo = {
       titulo: titulo.value, fonte: youtube ? "YOUTUBE" : "ARQUIVO", endereco: youtube ? r.id : r.url, capa,
-      categorias: cats.valor(), perfis: perfis.valor(), destaque: destaque.valor(), duracaoMin, publicado: true,
+      categorias, perfis: perfis.valor(), destaque: destaque.valor(), duracaoMin, publicado: true,
     };
     if (novaSerie) corpo.novaSerie = novaSerie;
     else if (serie.value && !serie.value.startsWith("__")) corpo.serie = serie.value;
@@ -703,17 +791,19 @@ function formularioVideo(caixa, r, serieFixa) {
   } }, icone("tv"), "Colocar na TV");
 
   estado.pendente = true;
+  const infoDuracao = el("span.miuda", {}, youtube ? r.canal || "YouTube" : "Arquivo de vídeo");
   trocar(caixa, 
     falta("Colocar na TV"),
     el("div.caixa", {},
-      el("div.previa", {}, capaImg, el("div.info", {}, el("b", {}, r.titulo || "Vídeo"), el("span.miuda", {}, youtube ? r.canal || "YouTube" : "Arquivo de vídeo"))),
+      el("div.previa", {}, capaImg, el("div.info", {}, el("b", {}, r.titulo || "Vídeo"), infoDuracao)),
       teste),
     ...avisos,
-    el("label.campo", {}, el("span", {}, "Nome na TV"), titulo),
+    el("label.campo", {}, el("span", {}, "Nome na TV"), titulo), original,
     el("div.botoes", { style: "margin-top:0" },
       el("button.btn.pequeno", { onclick: async () => { const f = await escolherFoto("capa"); if (f) { capa = f; trocar(capaImg, imagem(capa)); } } }, icone("foto"), youtube ? "Usar outra capa" : "Escolher capa")),
     el("label.campo", {}, el("span", {}, "Categorias (fileiras da TV)"), cats),
     el("label.campo", {}, el("span", {}, "Faz parte de uma série?"), serie), campoEp,
+    serieFixa ? null : el("div.caixa", {}, filme),
     el("label.campo", {}, el("span", {}, "Quem pode ver"), perfis),
     el("div.caixa", {}, destaque),
     salvar);
@@ -733,6 +823,44 @@ function carregarApiYoutube() {
     setTimeout(() => falha(new Error("O YouTube demorou para responder.")), 20000);
   });
   return apiYoutube;
+}
+
+/** Duração (s) de um vídeo do YouTube, perguntada ao player oficial escondido. Nulo se não der. */
+async function duracaoYoutube(id) {
+  try {
+    const YT = await carregarApiYoutube();
+    return await new Promise((ok) => {
+      const alvo = el("div");
+      $("#yt-oculto").append(alvo);
+      let pronto = false, jogador = null;
+      const fim = (v) => { if (pronto) return; pronto = true; try { jogador && jogador.destroy(); } catch (e) { /* nada */ } alvo.remove(); ok(v); };
+      jogador = new YT.Player(alvo, {
+        width: 320, height: 180, videoId: id,
+        playerVars: { autoplay: 0, controls: 0 },
+        events: {
+          onReady: (e) => {
+            let n = 0;
+            const t = setInterval(() => {
+              const d = e.target.getDuration && e.target.getDuration();
+              if (d > 0 || ++n > 30) { clearInterval(t); fim(d > 0 ? d : null); }
+            }, 200);
+          },
+          onError: () => fim(null),
+        },
+      });
+      setTimeout(() => fim(null), 15000);
+    });
+  } catch (e) { return null; }
+}
+
+/** Id da categoria Filmes; cria (com a claquete) se ainda não existir. */
+async function categoriaFilmes() {
+  const achar = () => estado.dados.categorias.find((c) => ["filmes", "filme", "cinema"].includes(semAcento(c.nome.trim())));
+  let c = achar();
+  if (c) return c.id;
+  const r = await api("POST", "/api/categorias", { nome: "Filmes", icone: "claquete" });
+  await carregarTudo();
+  return r.id;
 }
 
 async function idsDaPlaylist(lista) {

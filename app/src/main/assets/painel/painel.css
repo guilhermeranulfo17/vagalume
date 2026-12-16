@@ -280,3 +280,12 @@ img.mini { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; bor
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .duas[hidden], label.campo[hidden] { display: none; }
 .alerta .btn { flex: none; }
+
+/* arrumar nomes */
+.titulo-acao { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.titulo-acao h1 { margin-right: auto; }
+.lista-eps.arrumar .t s { display: block; color: var(--apagado); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-eps.arrumar .t b { display: block; }
+.lista-eps.arrumar li .vazio { width: 78px; aspect-ratio: 16 / 9; border-radius: 8px; flex: none; background: var(--navy-escuro); }
+.dica.original { margin: -6px 0 14px; font-size: 13px; }
+.dica.original i { color: var(--texto, #F3F5FA); font-style: normal; }

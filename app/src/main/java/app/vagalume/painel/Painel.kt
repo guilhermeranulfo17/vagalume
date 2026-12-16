@@ -141,6 +141,7 @@ class Painel(
             "backup" to Method.GET -> backup()
             "backup" to Method.POST -> json(restaurar(p.corpo))
             "testes" to Method.POST -> json(apagarTestes())
+            "organizar" to Method.POST -> json(organizar(p.json()))
             "pin" to Method.PUT -> trocarPin(p)
             "tempo" to Method.GET -> json(tempo?.resumo() ?: JSONObject().put("perfis", JSONArray()))
             "tempo" to Method.POST -> json(darMaisTempo(precisa(id), p.json()))
@@ -224,7 +225,7 @@ class Painel(
                 when (info.status) {
                     Youtube.Status.NAO_ACHOU -> JSONObject().put("tipo", "erro").put("mensagem", "Não achei esse vídeo. Ele pode ser privado ou ter sido apagado. (Vídeos \"não listados\" funcionam.)")
                     Youtube.Status.SEM_INTERNET -> JSONObject().put("tipo", "erro").put("mensagem", "A TV não conseguiu falar com o YouTube. Confira a internet e tente de novo.")
-                    else -> JSONObject().put("tipo", "video").put("id", l.id).put("titulo", limparTitulo(info.titulo)).put("canal", info.canal)
+                    else -> sugestao(JSONObject(), info.titulo, info.canal).put("tipo", "video").put("id", l.id).put("canal", info.canal)
                         .put("capa", info.capa).put("incorporavel", info.status == Youtube.Status.OK)
                         .put("playlist", l.playlist ?: JSONObject.NULL)
                         .put("jaExiste", existente(l.id)?.titulo ?: JSONObject.NULL)
@@ -233,18 +234,35 @@ class Painel(
             is Link.PlaylistYoutube -> {
                 val info = youtube.playlist(l.id)
                 if (info.status == Youtube.Status.NAO_ACHOU) JSONObject().put("tipo", "erro").put("mensagem", "Não achei essa playlist. Ela precisa ser pública ou \"não listada\".")
-                else JSONObject().put("tipo", "playlist").put("id", l.id).put("titulo", info.titulo).put("canal", info.canal).put("capa", info.capa)
+                else JSONObject().put("tipo", "playlist").put("id", l.id).put("titulo", Nomes.nomeDeSerie(info.titulo).ifBlank { info.titulo })
+                    .put("original", info.titulo).put("canal", info.canal).put("capa", info.capa)
             }
-            is Link.Arquivo -> JSONObject().put("tipo", "arquivo").put("url", l.url).put("titulo", Links.tituloDoArquivo(l.url))
+            is Link.Arquivo -> sugestao(JSONObject(), Links.tituloDoArquivo(l.url), "").put("tipo", "arquivo").put("url", l.url)
                 .put("jaExiste", existente(l.url)?.titulo ?: JSONObject.NULL)
         }
     }
 
-    /** Tira do título o que só polui na TV: "| Canal Oficial", "(Official Video)", "#shorts"... */
-    private fun limparTitulo(t: String): String = t
-        .replace(Regex("#\\S+"), "")
-        .replace(Regex("(?i)\\s*[\\[(](official|oficial|hd|4k|full hd|completo)[^\\])]*[\\])]"), "")
-        .trim().trimEnd('-', '|', '·', ' ').take(MAX_TITULO)
+    /**
+     * Nome arrumado e o que dá para perceber do título (série, episódio, filme), para o painel já vir preenchido.
+     * O painel decide "filme" com a duração (ele pergunta ao YouTube pelo player oficial).
+     */
+    private fun sugestao(o: JSONObject, bruto: String, canal: String): JSONObject {
+        val c = loja.catalogo
+        val n = Nomes.organizar(bruto, canal, c.series.map { it.titulo })
+        val serie = n.serie?.let { nome -> c.series.firstOrNull { Nomes.normal(it.titulo) == Nomes.normal(nome) } }
+        return o.put("titulo", n.titulo).put("original", bruto)
+            .put("serieSugerida", when {
+                serie != null -> JSONObject().put("id", serie.id).put("titulo", serie.titulo)
+                n.serie != null && !n.filme -> JSONObject().put("titulo", n.serie)
+                else -> JSONObject.NULL
+            })
+            .put("episodio", n.episodio ?: JSONObject.NULL)
+            .put("filmeNoNome", n.filme).put("compilacao", n.compilacao)
+            .put("categoriaFilmes", categoriaFilmes(c)?.id ?: JSONObject.NULL)
+    }
+
+    private fun categoriaFilmes(c: Catalogo): Categoria? =
+        c.categorias.firstOrNull { Nomes.normal(it.nome) in setOf("filmes", "filme", "cinema") }
 
     // ---------------------------------------------------------------- vídeos
 
@@ -277,6 +295,7 @@ class Painel(
             var c = c0
             val serieId = serieDoPedido(o, c)?.let { (s, nova) -> if (nova) c = c.copy(series = c.series + s); s.id }
             var ep = serieId?.let { proximoEpisodio(c, it) } ?: 0
+            val nomeSerie = serieId?.let { c.serie(it)?.titulo }
             val agora = relogio()
             val novos = itens.mapIndexedNotNull { i, item ->
                 val endereco = item.optString("endereco")
@@ -289,6 +308,11 @@ class Painel(
                     id = Loja.novoId("v"), titulo = "", fonte = Fonte.YOUTUBE, endereco = "", capa = "", fundo = "",
                     duracaoMin = 0, categorias = emptyList(), adicionadoEm = agora - i, // mantém a ordem da playlist
                 )
+                // Tira do nome do episódio o nome da série ("Bluey | Ônibus" → "Ônibus").
+                if (nomeSerie != null && junto.has("titulo")) {
+                    val n = Nomes.organizar(junto.optString("titulo"), "", listOf(nomeSerie))
+                    if (n.serie == nomeSerie && n.titulo.isNotBlank()) junto.put("titulo", n.titulo)
+                }
                 aplicar(base, junto, c).copy(serieId = serieId, episodio = if (serieId != null) ep++ else null)
             }
             criados = novos.size
@@ -297,6 +321,69 @@ class Painel(
             c
         }
         return JSONObject().put("ok", true).put("criados", criados)
+    }
+
+    // ---------------------------------------------------------------- arrumar nomes
+
+    private class Mudanca(val chave: String, val tipo: String, val de: String, val para: String, val capa: String, val aplicar: (Catalogo) -> Catalogo)
+
+    /** O que dá para arrumar no que já está na TV: nomes bagunçados, episódio solto de uma série que existe, filme sem a fileira Filmes. */
+    private fun mudancasSugeridas(c: Catalogo): List<Mudanca> {
+        val lista = mutableListOf<Mudanca>()
+        fun trocaVideo(id: String, f: (Video) -> Video): (Catalogo) -> Catalogo = { k -> k.copy(videos = k.videos.map { if (it.id == id) f(it) else it }) }
+        for (s in c.series) {
+            if (s.teste) continue
+            val novo = Nomes.nomeDeSerie(s.titulo)
+            if (novo.isNotBlank() && novo != s.titulo) lista += Mudanca("s:${s.id}:nome", "serie", s.titulo, novo, s.capa) { k -> k.copy(series = k.series.map { if (it.id == s.id) it.copy(titulo = novo) else it }) }
+        }
+        for (v in c.videos) {
+            if (v.teste) continue
+            val serie = v.serieId?.let { c.serie(it) }
+            if (serie != null) {
+                val n = Nomes.organizar(v.titulo, "", listOf(serie.titulo))
+                if (n.titulo.isNotBlank() && n.titulo != v.titulo) lista += Mudanca("v:${v.id}:nome", "nome", v.titulo, n.titulo, v.capa, trocaVideo(v.id) { it.copy(titulo = n.titulo) })
+                continue
+            }
+            val n = Nomes.organizar(v.titulo, "", c.series.map { it.titulo })
+            val existente = n.serie?.let { nome -> c.series.firstOrNull { it.titulo == nome } }
+            when {
+                existente != null && !n.filme -> lista += Mudanca("v:${v.id}:serie", "serie-de", v.titulo, "${n.titulo} (na série ${Nomes.nomeDeSerie(existente.titulo).ifBlank { existente.titulo }})", v.capa,
+                    { k -> k.copy(videos = k.videos.map { if (it.id == v.id) it.copy(titulo = n.titulo, serieId = existente.id, episodio = n.episodio ?: proximoEpisodio(k, existente.id)) else it }) })
+                // Série que ainda não existe: só limpa o nome se não perder o nome da série.
+                n.serie == null && n.titulo.isNotBlank() && n.titulo != v.titulo ->
+                    lista += Mudanca("v:${v.id}:nome", "nome", v.titulo, n.titulo, v.capa, trocaVideo(v.id) { it.copy(titulo = n.titulo) })
+            }
+            val filmes = categoriaFilmes(c)
+            if (Nomes.ehFilme(n, v.duracaoMin) && (filmes == null || filmes.id !in v.categorias)) {
+                lista += Mudanca("v:${v.id}:filme", "filme", v.titulo, "Filmes", v.capa) { k ->
+                    var k2 = k
+                    val cat = categoriaFilmes(k2) ?: Categoria(Loja.novoId("c"), "Filmes", "claquete").also {
+                        if (k2.categorias.size >= MAX_CATEGORIAS) throw Erro(Response.Status.BAD_REQUEST, "No máximo $MAX_CATEGORIAS categorias.")
+                        k2 = k2.copy(categorias = k2.categorias + it)
+                    }
+                    k2.copy(videos = k2.videos.map { if (it.id == v.id && cat.id !in it.categorias) it.copy(categorias = it.categorias + cat.id) else it })
+                }
+            }
+        }
+        return lista
+    }
+
+    /** {aplicar:false} mostra o que mudaria; {aplicar:true, chaves:[...]} faz só o que o pai marcou. */
+    private fun organizar(o: JSONObject): JSONObject {
+        if (!o.optBoolean("aplicar")) {
+            return JSONObject().put("mudancas", JSONArray(mudancasSugeridas(loja.catalogo).map {
+                JSONObject().put("chave", it.chave).put("tipo", it.tipo).put("de", it.de).put("para", it.para).put("capa", it.capa)
+            }))
+        }
+        val escolhidas = o.optJSONArray("chaves").textos().toSet()
+        var feitas = 0
+        loja.mudar { c0 ->
+            var c = c0
+            // Recalcula sobre o catálogo de agora: aplica só o que ainda faz sentido.
+            for (m in mudancasSugeridas(c0)) if (m.chave in escolhidas) { c = m.aplicar(c); feitas++ }
+            c
+        }
+        return JSONObject().put("ok", true).put("feitas", feitas)
     }
 
     private fun editarVideo(id: String, o: JSONObject): JSONObject {
@@ -711,7 +798,7 @@ class Painel(
         const val MAX_IMAGEM = 3 * 1024 * 1024
         const val MAX_JSON = 2L * 1024 * 1024
         const val MAX_BACKUP = 60L * 1024 * 1024
-        val ICONES = listOf("pata", "livro", "musica", "estrela", "lua", "coracao", "carro", "bola", "foguete", "flor", "peixe", "sol", "dino", "pincel")
+        val ICONES = listOf("pata", "livro", "musica", "estrela", "lua", "coracao", "carro", "bola", "foguete", "flor", "peixe", "sol", "dino", "pincel", "claquete")
         private val ESTATICOS = setOf("painel.js", "painel.css", "nunito.ttf", "icone.svg", "manifest.json")
 
         fun icone(nome: String) = nome.takeIf { it in ICONES } ?: "estrela"

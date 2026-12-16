@@ -34,8 +34,8 @@ O Vagalume aparece em **Seus apps e canais**. Para deixá-lo na tela inicial: em
 
 No painel dá para:
 
-- **Adicionar:** colar o link de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos.
-- **Vídeos:** editar nome, capa, categorias, série e episódio, quem pode ver; esconder sem apagar; apagar.
+- **Adicionar:** colar o link de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos, e o nome já vem **arrumado** (sem "episódio completo", "desenho animado", nome do canal, emoji...). Se o nome tiver cara de episódio ("Bluey | Ônibus"), a série e o número já vêm escolhidos. Se for filme (nome com "filme" ou 40 min ou mais), liga "É um filme" e o vídeo vai para a fileira **Filmes** (criada sozinha, com ícone de claquete). Tudo pode ser trocado antes de salvar.
+- **Vídeos:** editar nome, capa, categorias, série e episódio, quem pode ver; esconder sem apagar; apagar. **Arrumar nomes** mostra o que dá para organizar no que já está na TV (nomes, episódio solto que é de uma série, filme fora da fileira Filmes) e só muda o que você deixar marcado.
 - **Na TV:** escolher o destaque do topo e a ordem das fileiras (a TV mostra no máximo 5).
 - **Tempo:** nome, foto, ligar/desligar cada perfil; limite por dia, horário permitido, quanto tempo foi usado hoje, **+15 / +30 min** e o que cada um assistiu nos últimos 7 dias. Os nomes e fotos ficam só na TV.
 - **Mais:** atualizar o app, backup, apagar os vídeos de exemplo, trocar o PIN.
