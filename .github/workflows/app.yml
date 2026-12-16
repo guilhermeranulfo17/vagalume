@@ -34,6 +34,7 @@ jobs:
         with:
           name: telas
           path: app/build/telas/
+          if-no-files-found: ignore
 
       - name: Versão nova?
         id: versao
@@ -60,10 +61,18 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.VAGALUME_KEYSTORE_BASE64 }}
           SENHA: ${{ secrets.VAGALUME_KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vagalume.jks"
+          set -o pipefail
+          # Tira espaços e quebras de linha que entram ao copiar e colar.
+          SENHA="$(printf '%s' "$SENHA" | tr -d '[:space:]')"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/vagalume.jks" \
+            || { echo "::error::O secret VAGALUME_KEYSTORE_BASE64 não é base64 válido. Cole de novo o conteúdo inteiro do arquivo VAGALUME_KEYSTORE_BASE64.txt."; exit 1; }
+          echo "Chave: $(wc -c < "$RUNNER_TEMP/vagalume.jks") bytes"
+          keytool -list -keystore "$RUNNER_TEMP/vagalume.jks" -storepass "$SENHA" -alias vagalume > "$RUNNER_TEMP/keytool.txt" 2>&1 \
+            || { echo "::error::A chave não abriu com a senha do secret VAGALUME_KEYSTORE_PASSWORD ($(wc -c < "$RUNNER_TEMP/vagalume.jks") bytes): $(grep -v Picked "$RUNNER_TEMP/keytool.txt" | tr '\n' ' ' | cut -c1-300)"; exit 1; }
           export VAGALUME_KEYSTORE="$RUNNER_TEMP/vagalume.jks"
           export VAGALUME_KEYSTORE_PASSWORD="$SENHA" VAGALUME_KEY_PASSWORD="$SENHA" VAGALUME_KEY_ALIAS=vagalume
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease --console=plain 2>&1 | tee "$RUNNER_TEMP/build.txt" \
+            || { echo "::error::Falha ao gerar o APK: $(grep -E '^e: |What went wrong|^> |rror' "$RUNNER_TEMP/build.txt" | head -10 | tr '\n' ' ' | cut -c1-1000)"; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk vagalume.apk
           rm -f "$RUNNER_TEMP/vagalume.jks"
 
