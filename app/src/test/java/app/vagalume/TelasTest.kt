@@ -311,7 +311,7 @@ class TelasTest {
     @Test fun pausaComLegendaEAudio() {
         prepararImagens()
         val estado = app.vagalume.ui.EstadoPlayer().apply { comecou = true; tocando = false; carregando = false; duracaoMs = 600_000; posicaoMs = 200_000 }
-        regra.setContent { TelaDeTV { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF1B2440))) { app.vagalume.ui.Controles("Wing It!", estado, null, listOf("Legenda: desligada", "Áudio: Português"), 1) } } }
+        regra.setContent { TelaDeTV { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF1B2440))) { app.vagalume.ui.Controles("Wing It!", estado, null, listOf("Próximo episódio", "Legenda: desligada", "Áudio: Português"), 0) } } }
         esperar(500)
         regra.onNodeWithText("Áudio: Português").assertExists()
         foto("25-pausa-legenda-audio")

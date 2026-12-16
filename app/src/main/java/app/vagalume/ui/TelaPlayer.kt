@@ -238,8 +238,11 @@ fun TelaPlayer(
     LaunchedEffect(voltou) { if (voltou > 0 && estado.problema == Problema.REDE) controle?.tentarDeNovo() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controle?.pause(); salvarAtual() }
 
-    // Menu da pausa: legenda (YouTube) e áudio (arquivo com mais de um idioma).
+    // Menu da pausa: próximo episódio (série), legenda (YouTube) e áudio (arquivo com mais de um idioma).
+    // A primeira sugestão é o episódio seguinte quando o vídeo é de uma série.
+    val proximoEp = sugestoes.firstOrNull()?.takeIf { video.serieId != null && it.serieId == video.serieId }
     val opcoes = buildList {
+        if (proximoEp != null) add("proximo")
         if (video.fonte == Fonte.YOUTUBE) add("legenda")
         if (estado.audios.size > 1) add("audio")
     }
@@ -247,6 +250,7 @@ fun TelaPlayer(
     LaunchedEffect(pausado) { if (!pausado) opcao = -1 }
     fun acionar(qual: String) {
         when (qual) {
+            "proximo" -> proximoEp?.let { if (repo.situacao(perfil).livre && !ultimoVideo) aoAbrirOutro(it) }
             "legenda" -> {
                 legenda = !legenda
                 controle?.legenda(legenda)
@@ -330,6 +334,7 @@ fun TelaPlayer(
         ) {
             Controles(video.titulo, estado, aviso, if (pausado) opcoes.map { q ->
                 when (q) {
+                    "proximo" -> "Próximo episódio"
                     "legenda" -> "Legenda: " + if (legenda) "ligada" else "desligada"
                     else -> "Áudio: " + estado.audios.getOrElse(estado.audioAtual) { "" }
                 }

@@ -119,7 +119,7 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 
 | Botão | No início | No vídeo |
 |---|---|---|
-| Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ na primeira fileira (ou na barra) vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s. **Pausado:** ↓ chega nos botões **Legenda** (YouTube) e **Áudio** (arquivo com mais de um idioma), OK troca, ↑ sai |
+| Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ na primeira fileira (ou na barra) vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s. **Pausado:** ↓ chega nos botões **Próximo episódio** (série), **Legenda** (YouTube) e **Áudio** (arquivo com mais de um idioma), ←/→ escolhe, OK aciona, ↑ sai |
 | OK | abre a capa | pausa / continua |
 | ⏯ | abre a capa | pausa / continua |
 | Voltar | volta uma tela; no meio das fileiras, sobe para o topo (só sai do app quem já está no topo) | sai do vídeo (guarda onde parou) |

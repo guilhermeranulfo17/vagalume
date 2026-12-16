@@ -1,5 +1,4 @@
-Atualização mais confiável.
+Botão "Próximo episódio".
 
-- "Procurar agora" espera a TV terminar de procurar (antes desistia em 2 segundos).
-- Se a TV não conseguir falar com o GitHub, o painel mostra o motivo em vez de dizer "É a mais nova".
-- Segundo caminho de busca quando o primeiro falha.
+- Na série, pause o vídeo (OK), aperte ↓ e OK em "Próximo episódio" para pular para o seguinte.
+- No fim do episódio, o próximo continua começando sozinho depois da contagem de 10 segundos.
