@@ -33,10 +33,26 @@ class PainelDemo {
             override fun verificar() {}
             override fun instalar(): String? = "Só um teste."
         }
+        // Tempo de tela de demonstração: uma semana de uso do Perfil 1, que já gastou o tempo de hoje.
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = ctx.getSharedPreferences("demo", android.content.Context.MODE_PRIVATE)
+        var agora = System.currentTimeMillis()
+        val uso = app.vagalume.dados.Uso(prefs) { agora }
+        val hoje = agora
+        listOf(35, 52, 0, 60, 41, 58, 61).forEachIndexed { i, min ->
+            agora = hoje - (6 - i) * 86_400_000L
+            if (min > 0) { uso.somar("p1", "wing-it", min * 30); uso.somar("p1", "llamigos", min * 20); uso.somar("p1", "spring", min * 10) }
+        }
+        agora = hoje
+        val tempo = object : app.vagalume.painel.TempoDaTv {
+            val t = app.vagalume.painel.TempoPainel(Repositorio(loja, app.vagalume.dados.Memoria(prefs), uso)) { System.currentTimeMillis() }
+            override fun resumo() = t.resumo()
+            override fun darMais(perfil: String, minutos: Int) = t.darMais(perfil, minutos)
+        }
         val painel = Painel(8790, loja, seg, Youtube(), File(pasta, "imagens"), "0.4.0", { nome ->
             if (nome == "painel/nunito.ttf") File("src/main/res/font/nunito.ttf").inputStream()
             else File("src/main/assets/$nome").takeIf { it.isFile }?.inputStream()
-        }, atualizacoes)
+        }, atualizacoes, tempo = tempo)
         painel.start(15_000, false)
         File(pasta, "codigo.txt").writeText(seg.novoCodigo())
         val parar = File(pasta, "parar")

@@ -23,6 +23,8 @@ object Formato {
     }
 
     fun perfilJson(p: Perfil) = JSONObject().put("id", p.id).put("nome", p.nome).put("foto", p.foto).put("ativo", p.ativo)
+        .put("limiteMin", p.limiteMin ?: JSONObject.NULL).put("inicioMin", p.inicioMin ?: JSONObject.NULL)
+        .put("fimMin", p.fimMin ?: JSONObject.NULL).put("toleranciaMin", p.toleranciaMin)
     fun categoriaJson(c: Categoria) = JSONObject().put("id", c.id).put("nome", c.nome).put("icone", c.icone)
     fun serieJson(s: Serie) = JSONObject().put("id", s.id).put("titulo", s.titulo).put("capa", s.capa).put("fundo", s.fundo).put("teste", s.teste)
     fun videoJson(v: Video) = JSONObject().apply {
@@ -46,7 +48,16 @@ object Formato {
         falar = raiz.optBoolean("falar", true),
     )
 
-    fun lerPerfil(o: JSONObject) = Perfil(o.getString("id"), o.getString("nome"), o.optString("foto"), o.optBoolean("ativo", true))
+    fun lerPerfil(o: JSONObject) = Perfil(
+        o.getString("id"), o.getString("nome"), o.optString("foto"), o.optBoolean("ativo", true),
+        // Arquivo antigo (sem o campo) = limite padrão; campo nulo = sem limite.
+        limiteMin = if (!o.has("limiteMin")) Perfil.LIMITE_PADRAO else o.inteiroOuNulo("limiteMin")?.coerceIn(5, 600),
+        inicioMin = o.inteiroOuNulo("inicioMin")?.coerceIn(0, 1439),
+        fimMin = o.inteiroOuNulo("fimMin")?.coerceIn(1, 1440),
+        toleranciaMin = o.optInt("toleranciaMin", Perfil.TOLERANCIA_PADRAO).coerceIn(0, 60),
+    )
+
+    fun JSONObject.inteiroOuNulo(campo: String): Int? = if (!has(campo) || isNull(campo)) null else optInt(campo)
     fun lerCategoria(o: JSONObject) = Categoria(o.getString("id"), o.getString("nome"), o.optString("icone", "estrela"))
     fun lerSerie(o: JSONObject) = Serie(o.getString("id"), o.getString("titulo"), o.optString("capa"), o.optString("fundo"), o.optBoolean("teste"))
 

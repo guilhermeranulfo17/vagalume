@@ -65,7 +65,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.vagalume.dados.Bloqueio
 import app.vagalume.dados.Fonte
+import app.vagalume.dados.Tempo
 import app.vagalume.dados.Perfil
 import app.vagalume.dados.Repositorio
 import app.vagalume.dados.Video
@@ -108,6 +110,7 @@ fun TelaPlayer(
     video: Video,
     aoSair: () -> Unit,
     aoAbrirOutro: (Video) -> Unit,
+    pinTv: PinDaTv? = null,
 ) {
     val estado = remember(video.id) { EstadoPlayer() }
     var controle by remember(video.id) { mutableStateOf<Controle?>(null) }
@@ -129,7 +132,51 @@ fun TelaPlayer(
     val salvarAtual by rememberUpdatedState({ salvar(true) })
     val salvarQuieto by rememberUpdatedState({ salvar(false) })
 
-    LaunchedEffect(video.id) { while (true) { delay(5_000); salvarQuieto() } }
+    // ---- Tempo de tela: conta só o tempo com o vídeo tocando, grava a cada 5 s.
+    val falador = LocalFalador.current
+    val contador = remember(video.id) { Contador() }
+    /** Tempo acabou e o vídeo parou (mostra a tela calma por cima). */
+    var acabou by remember(video.id) { mutableStateOf<Bloqueio?>(null) }
+    /** Tempo acabou, mas falta pouco do vídeo: deixa terminar e depois descansa. */
+    var ultimoVideo by remember(video.id) { mutableStateOf(false) }
+    var avisouTempo by remember(video.id) { mutableStateOf(false) }
+    var avisoTempo by remember { mutableStateOf<String?>(null) }
+
+    fun conferirTempo() {
+        val seg = contador.tirarSegundos()
+        if (seg > 0) repo.somarTempo(perfil.id, video.id, seg)
+        val s = repo.situacao(perfil)
+        val r = s.restanteSeg
+        if (s.livre && r != null && r <= Tempo.AVISO_SEG && !avisouTempo) {
+            avisouTempo = true
+            avisoTempo = "Faltam 5 minutinhos"
+            falador?.falar("Faltam cinco minutinhos")
+        }
+        if (s.livre) { if (acabou != null) acabou = null; return }
+        if (acabou != null || ultimoVideo || estado.terminou) return
+        val falta = estado.duracaoMs - estado.posicaoMs
+        if (estado.comecou && estado.duracaoMs > 0 && Tempo.deixaTerminar(perfil, falta)) {
+            ultimoVideo = true
+            avisoTempo = "Último vídeo de hoje"
+        } else {
+            controle?.pause()
+            acabou = s.bloqueio
+        }
+    }
+    val conferir by rememberUpdatedState(::conferirTempo)
+
+    LaunchedEffect(video.id) {
+        conferir() // abriu um vídeo sem tempo: nem começa
+        while (true) {
+            delay(1_000)
+            contador.passou(estado.tocando)
+            if (contador.ticks % 5 == 0) { salvarQuieto(); conferir() }
+        }
+    }
+    LaunchedEffect(avisoTempo) { if (avisoTempo != null) { delay(7_000); avisoTempo = null } }
+    DisposableEffect(video.id) { onDispose { contador.tirarSegundos().let { if (it > 0) repo.somarTempo(perfil.id, video.id, it) } } }
+    // Liberou mais tempo pelo celular: a tela calma some sozinha (confere a cada 2 s enquanto parado).
+    LaunchedEffect(acabou) { while (acabou != null) { delay(2_000); conferir() } }
     DisposableEffect(video.id) { onDispose { salvarAtual() } }
     LaunchedEffect(estado.terminou) { if (estado.terminou) { selFim = 0; salvarAtual() } }
     LaunchedEffect(toque, estado.tocando) {
@@ -158,6 +205,7 @@ fun TelaPlayer(
     Box(
         Modifier.fillMaxSize().background(Color.Black).controleRemoto { t ->
             when {
+                acabou != null -> {}
                 estado.problema == Problema.INDISPONIVEL -> if (t == Tecla.OK) aoSair()
                 estado.terminou -> when (t) {
                     Tecla.ESQUERDA -> if (selFim > 0) selFim--
@@ -211,7 +259,47 @@ fun TelaPlayer(
             Problema.NENHUM -> {}
         }
 
-        if (estado.terminou) TelaFim(video, sugestoes, selFim)
+        avisoTempo?.let { AvisoTempo(it, Modifier.align(Alignment.TopCenter)) }
+
+        // Acabou o tempo: no fim do último vídeo, ou parando o vídeo (se faltava muito).
+        val descanso = acabou ?: if (estado.terminou && ultimoVideo) repo.situacao(perfil).bloqueio.takeIf { it != Bloqueio.NENHUM } else null
+        if (descanso != null) {
+            TelaDescanso(descanso, pinTv, aoLiberar = { m ->
+                repo.darMaisTempo(perfil.id, m)
+                ultimoVideo = false; avisouTempo = false
+                if (acabou != null) { acabou = null; controle?.play() }
+            }, abrirQr = null)
+        } else if (estado.terminou) TelaFim(video, sugestoes, selFim)
+    }
+}
+
+/** Conta o tempo com o vídeo tocando (a pausa não gasta o tempo da criança). */
+private class Contador {
+    private var ms = 0L
+    private var ultimo = android.os.SystemClock.elapsedRealtime()
+    var ticks = 0
+        private set
+
+    fun passou(tocando: Boolean) {
+        val agora = android.os.SystemClock.elapsedRealtime()
+        if (tocando) ms += (agora - ultimo).coerceIn(0, 2_000)
+        ultimo = agora
+        ticks++
+    }
+
+    fun tirarSegundos(): Int { val s = (ms / 1000).toInt(); ms -= s * 1000L; return s }
+}
+
+/** Aviso calmo no alto da tela (pouco tempo sobrando). */
+@Composable
+private fun AvisoTempo(frase: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.padding(top = 28.dp).clip(CircleShape).background(Color(0xD9121A33)).padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icone(Icones.Lua, Cores.Vagalume, 20.dp)
+        Spacer(Modifier.width(10.dp))
+        BasicText(frase, style = texto(17.sp, FontWeight.Black))
     }
 }
 

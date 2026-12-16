@@ -94,6 +94,8 @@ fun TelaInicio(
     aoAbrir: (Item) -> Unit,
     aoVazio: @Composable () -> Unit = { TelaVazia() },
     agora: Long = System.currentTimeMillis(),
+    /** Tempo de tela que ainda resta hoje (nulo = sem limite). */
+    restanteSeg: Int? = null,
 ) {
     val versao = repo.versao
     val fileiras = remember(versao, perfil.id) { repo.fileiras(perfil.id) }
@@ -189,16 +191,12 @@ fun TelaInicio(
     Box(raiz) {
         Logo(Modifier.offset(28.dp, 20.dp))
         FotoPerfil(perfil.foto, 36.dp, modifier = Modifier.align(Alignment.TopEnd).offset((-48).dp, 22.dp))
-        // Sem internet: um aviso calmo no canto (as capas já guardadas continuam na tela).
-        if (!Conexao.online) {
-            Row(
-                Modifier.align(Alignment.TopEnd).offset((-100).dp, 27.dp).clip(CircleShape).background(Color(0x33FFFFFF))
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icone(Icones.SemInternet, Cores.Vagalume, 15.dp)
-                Spacer(Modifier.width(7.dp))
-                BasicText("Sem internet", style = texto(12.sp, FontWeight.Black, Cores.TextoSuave))
+        // Avisos calmos no canto: sem internet, e pouco tempo de tela sobrando (só nos últimos 15 min).
+        val poucoTempo = restanteSeg != null && restanteSeg <= 15 * 60
+        if (!Conexao.online || poucoTempo) {
+            Row(Modifier.align(Alignment.TopEnd).offset((-100).dp, 27.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!Conexao.online) Chip(Icones.SemInternet, "Sem internet")
+                if (poucoTempo) Chip(Icones.Lua, "Faltam ${((restanteSeg!! + 59) / 60).coerceAtLeast(1)} min")
             }
         }
 
@@ -337,5 +335,17 @@ fun TelaVazia() {
             Spacer(Modifier.height(18.dp))
             BasicText("Logo, logo tem vídeo aqui", style = texto(20.sp, FontWeight.Black, Cores.TextoSuave))
         }
+    }
+}
+
+@Composable
+private fun Chip(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: String) {
+    Row(
+        Modifier.clip(CircleShape).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icone(icone, Cores.Vagalume, 15.dp)
+        Spacer(Modifier.width(7.dp))
+        BasicText(texto, style = texto(12.sp, FontWeight.Black, Cores.TextoSuave))
     }
 }

@@ -330,4 +330,48 @@ class PainelTest {
         assertEquals(false, pedir("GET", "/api/tudo", cookie = k).json.getBoolean("falar"))
         assertEquals(200, pedir("GET", "/api/diagnostico", cookie = k).codigo)
     }
+
+    // ------------------------------------------------------------ fase 5
+
+    @Test fun tempoDeTelaPeloPainel() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = ctx.getSharedPreferences("p-" + System.nanoTime(), android.content.Context.MODE_PRIVATE)
+        val repo = Repositorio(loja, app.vagalume.dados.Memoria(prefs), app.vagalume.dados.Uso(prefs) { agora })
+        painel.stop()
+        painel = Painel(0, loja, seg, YoutubeFalso(), File(pasta, "imagens"), "9.9.9", { null }, relogio = { agora },
+            tempo = app.vagalume.painel.TempoPainel(repo, relogio = { agora }))
+        painel.start(5000, false)
+        porta = painel.listeningPort
+
+        assertEquals(401, pedir("GET", "/api/tempo").codigo)
+        assertEquals(401, pedir("POST", "/api/tempo/p1", """{"minutos":15}""").codigo)
+        val k = criarPinEEntrar()
+
+        repo.somarTempo("p1", "wing-it", 61 * 60)
+        val p1 = pedir("GET", "/api/tempo", cookie = k).json.getJSONArray("perfis").getJSONObject(0)
+        assertEquals("TEMPO", p1.getString("bloqueio"))
+        assertEquals(61, p1.getInt("usadoMin"))
+        assertEquals("Wing It!", p1.getJSONArray("historico").getJSONObject(0).getJSONArray("videos").getJSONObject(0).getString("titulo"))
+
+        assertEquals(200, pedir("POST", "/api/tempo/p1", """{"minutos":15}""", k).codigo)
+        assertTrue(repo.situacao(loja.catalogo.perfil("p1")!!).livre)
+        assertEquals(400, pedir("POST", "/api/tempo/p1", """{"minutos":9999}""", k).codigo)
+        assertEquals(404, pedir("POST", "/api/tempo/naoexiste", """{"minutos":15}""", k).codigo)
+    }
+
+    @Test fun limitesDoPerfil() {
+        val k = criarPinEEntrar()
+        assertEquals(200, pedir("PUT", "/api/perfis/p1", """{"limiteMin":90,"inicioMin":480,"fimMin":1140,"toleranciaMin":5}""", k).codigo)
+        val p = loja.catalogo.perfil("p1")!!
+        assertEquals(listOf(90, 480, 1140, 5), listOf(p.limiteMin, p.inicioMin, p.fimMin, p.toleranciaMin))
+        assertEquals(200, pedir("PUT", "/api/perfis/p1", """{"limiteMin":null,"inicioMin":null,"fimMin":null}""", k).codigo)
+        assertEquals(null, loja.catalogo.perfil("p1")!!.limiteMin)
+        assertEquals(400, pedir("PUT", "/api/perfis/p1", """{"inicioMin":1140,"fimMin":480}""", k).codigo)
+        assertEquals(400, pedir("PUT", "/api/perfis/p1", """{"limiteMin":1}""", k).codigo)
+        assertEquals(400, pedir("PUT", "/api/perfis/p1", """{"inicioMin":480}""", k).codigo)
+        // O PIN digitado na TV não abre sessão de celular, e erros contam para o bloqueio.
+        assertTrue(seg.conferir("4321").ok)
+        repeat(5) { seg.conferir("0000") }
+        assertTrue(seg.conferir("4321").esperaSeg > 0)
+    }
 }

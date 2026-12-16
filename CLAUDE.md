@@ -137,7 +137,8 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
-- Fase 4 (Painel): **v0.4.6 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer. A v0.4.2 faz as capas da internet (YouTube) aparecerem. A v0.4.3: legenda no ↑/↓, barra sobe até o Assistir, nome da tela pelo painel, menos trabalho durante o vídeo. A v0.4.4 conserta a conferência de assinatura no Android 9 (até a 0.4.3 a atualização pelo painel sempre recusava; quem tem essas versões atualiza uma vez pelo Downloader). A v0.4.5 é a rodada noturna pedida pelo dono (desempenho + visual), sem itens da fase 5. A v0.4.6 (segunda noite, autonomia dada pelo dono) adianta itens de acabamento da fase 6 que já estavam no plano: fala dos títulos, internet caída, Voltar seguro, diagnóstico.
+- Fase 4 (Painel): **aprovada** (o dono liberou a fase 5 com "Pode começar", 16/12/2026). Histórico: a v0.4.1 corrige vídeo novo escondido fora da tela; v0.4.2 capas do YouTube; v0.4.3 legenda no ↑/↓ e nome na tela; v0.4.4 assinatura no Android 9 (quem tem até a 0.4.3 atualiza uma vez pelo Downloader); v0.4.5 e v0.4.6 rodadas noturnas (desempenho, visual, fala dos títulos, internet caída, Voltar seguro, diagnóstico).
+- Fase 5 (Controle dos pais): **v0.5.0 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -189,6 +190,11 @@ Um único app Android no Fire Stick faz tudo:
 31. **Pausa do YouTube:** a capa cobre a tela (o YouTube mostra miniaturas de outros vídeos na pausa).
 32. **Internet:** `sistema/Conexao.kt` (callback da rede): aviso "Sem internet" no Início; ao voltar, imagens e player tentam de novo na hora.
 33. **Diagnóstico:** `sistema/Diagnostico.kt` anota o erro em `filesDir/ultimo-erro.txt` e reabre o app (no máximo uma vez a cada 20 s); painel mostra em Mais → Diagnóstico (`GET/DELETE /api/diagnostico`, com PIN). Nada sai da TV sozinho.
+34. **Tempo de tela:** conta só com vídeo tocando (`Contador` no player), grava a cada 5 s em `dados/Uso.kt` (SharedPreferences "uso", 35 dias). Regras puras em `dados/Tempo.kt`. Limite padrão 60 min ligado (arquivo antigo sem o campo = 60; nulo = sem limite); horário começa desligado; tolerância 10 min; fuso America/Sao_Paulo.
+35. **Relógio errado:** o dia nunca volta para trás (guarda o último dia visto); com o relógio antes de 2026, o horário permitido não é cobrado, mas o limite do dia continua.
+36. **Mais tempo:** soma minutos ao limite do dia **e** libera fora do horário pelo mesmo tempo (`Uso.darMais`). Pelo painel (`POST /api/tempo/{perfil}`, 5–240 min) ou na TV: ☰ na tela calma → teclado de PIN na tela (mesmo PIN do painel, `Seguranca.conferir`, sem abrir sessão de celular, erros contam para o bloqueio) → +15/+30/+60.
+37. **Tela calma** (`ui/TelaDescanso.kt`): lua, estrelas paradas, "Acabou o tempo de hoje / Amanhã tem mais!", fala a frase. Substitui Início e Série quando bloqueado; no player aparece por cima com o vídeo pausado. A seleção de perfis continua livre.
+38. **Recomendações** ("Você vai gostar", `Repositorio.paraVoce`): pontos por categoria e série do que o perfil assistiu nos últimos 14 dias (recente pesa mais: 0,85 por dia) e dos favoritos; sem repetir o que já começou ou terminou; entra logo abaixo do "Continuar" na ordem do pai. O fim do vídeo usa os mesmos gostos.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

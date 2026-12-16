@@ -28,6 +28,12 @@ interface Atualizacoes {
     fun instalar(): String?
 }
 
+/** Tempo de tela de cada perfil, para o painel mostrar e liberar mais. */
+interface TempoDaTv {
+    fun resumo(): JSONObject
+    fun darMais(perfil: String, minutos: Int)
+}
+
 /**
  * O painel dos pais: uma página web servida pela própria TV, só na rede de casa.
  *
@@ -49,6 +55,7 @@ class Painel(
     private val atualizacoes: Atualizacoes? = null,
     private val relogio: () -> Long = System::currentTimeMillis,
     private val diagnostico: (apagar: Boolean) -> JSONObject = { JSONObject() },
+    private val tempo: TempoDaTv? = null,
 ) : NanoHTTPD(porta) {
 
     class Erro(val status: Response.Status, val mensagem: String) : Exception(mensagem)
@@ -135,6 +142,8 @@ class Painel(
             "backup" to Method.POST -> json(restaurar(p.corpo))
             "testes" to Method.POST -> json(apagarTestes())
             "pin" to Method.PUT -> trocarPin(p)
+            "tempo" to Method.GET -> json(tempo?.resumo() ?: JSONObject().put("perfis", JSONArray()))
+            "tempo" to Method.POST -> json(darMaisTempo(precisa(id), p.json()))
             "diagnostico" to Method.GET -> json(diagnostico(false))
             "diagnostico" to Method.DELETE -> json(diagnostico(true))
             "atualizacao" to Method.GET -> json(atualizacoes?.estado() ?: JSONObject().put("atual", versaoApp))
@@ -197,6 +206,7 @@ class Painel(
                     ConfigFileira.CONTINUAR -> "Continuar assistindo" to "continuar"
                     ConfigFileira.FAVORITOS -> "Favoritos" to "coracao"
                     ConfigFileira.NOVIDADES -> "Novidades" to "estrela"
+                    ConfigFileira.PARA_VOCE -> "Você vai gostar" to "brilho"
                     else -> c.categoria(f.id.removePrefix("c:"))?.let { it.nome to it.icone } ?: (f.id to "estrela")
                 }
                 JSONObject().put("id", f.id).put("ligada", f.ligada).put("nome", nome).put("icone", icone)
@@ -497,16 +507,50 @@ class Painel(
     private fun editarPerfil(id: String, o: JSONObject): JSONObject {
         loja.mudar { c ->
             val p0 = c.perfil(id) ?: throw Erro(Response.Status.NOT_FOUND, "Esse perfil não existe mais.")
-            val p = p0.copy(
+            val p = aplicarTempo(p0.copy(
                 nome = o.optString("nome", p0.nome).trim().take(24).ifEmpty { p0.nome },
                 foto = if (o.has("foto")) imagemValida(o.optString("foto")).ifEmpty { p0.foto } else p0.foto,
                 ativo = o.optBoolean("ativo", p0.ativo),
-            )
+            ), o)
             val novos = c.perfis.map { if (it.id == id) p else it }
             if (novos.none { it.ativo }) throw Erro(Response.Status.BAD_REQUEST, "Pelo menos um perfil precisa ficar ligado.")
             c.copy(perfis = novos)
         }
         limparImagens()
+        return JSONObject().put("ok", true)
+    }
+
+    /** Limite do dia, horário permitido e tolerância (só os campos que vieram no pedido). */
+    private fun aplicarTempo(p0: Perfil, o: JSONObject): Perfil {
+        var p = p0
+        if (o.has("limiteMin")) {
+            val m = if (o.isNull("limiteMin")) null else o.optInt("limiteMin", -1)
+            if (m != null && m !in 5..600) throw Erro(Response.Status.BAD_REQUEST, "O limite precisa ficar entre 5 minutos e 10 horas.")
+            p = p.copy(limiteMin = m)
+        }
+        if (o.has("inicioMin") || o.has("fimMin")) {
+            val ini = if (o.isNull("inicioMin")) null else o.optInt("inicioMin", -1)
+            val fim = if (o.isNull("fimMin")) null else o.optInt("fimMin", -1)
+            if ((ini == null) != (fim == null)) throw Erro(Response.Status.BAD_REQUEST, "Escolha o começo e o fim do horário.")
+            if (ini != null && fim != null && (ini !in 0..1439 || fim !in 1..1440 || ini >= fim)) {
+                throw Erro(Response.Status.BAD_REQUEST, "O fim do horário precisa ser depois do começo.")
+            }
+            p = p.copy(inicioMin = ini, fimMin = fim)
+        }
+        if (o.has("toleranciaMin")) {
+            val t = o.optInt("toleranciaMin", -1)
+            if (t !in 0..60) throw Erro(Response.Status.BAD_REQUEST, "A tolerância vai de 0 a 60 minutos.")
+            p = p.copy(toleranciaMin = t)
+        }
+        return p
+    }
+
+    private fun darMaisTempo(perfil: String, o: JSONObject): JSONObject {
+        val t = tempo ?: throw Erro(Response.Status.NOT_FOUND, "Não disponível.")
+        if (loja.catalogo.perfil(perfil) == null) throw Erro(Response.Status.NOT_FOUND, "Esse perfil não existe mais.")
+        val minutos = o.optInt("minutos", 0)
+        if (minutos !in 5..240) throw Erro(Response.Status.BAD_REQUEST, "Escolha de 5 minutos a 4 horas.")
+        t.darMais(perfil, minutos)
         return JSONObject().put("ok", true)
     }
 

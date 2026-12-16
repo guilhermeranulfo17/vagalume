@@ -7,7 +7,21 @@ data class Perfil(
     val nome: String,
     val foto: String,
     val ativo: Boolean,
-)
+    /** Minutos por dia. Nulo = sem limite. */
+    val limiteMin: Int? = LIMITE_PADRAO,
+    /** Horário permitido, em minutos do dia (ex.: 8h = 480). Nulos = qualquer hora. */
+    val inicioMin: Int? = null,
+    val fimMin: Int? = null,
+    /** Se o tempo acabar no meio de um vídeo, deixa terminar quando faltam até estes minutos. */
+    val toleranciaMin: Int = TOLERANCIA_PADRAO,
+) {
+    val temHorario: Boolean get() = inicioMin != null && fimMin != null && inicioMin < fimMin
+
+    companion object {
+        const val LIMITE_PADRAO = 60
+        const val TOLERANCIA_PADRAO = 10
+    }
+}
 
 data class Categoria(
     val id: String,
@@ -49,6 +63,7 @@ data class ConfigFileira(val id: String, val ligada: Boolean = true) {
         const val CONTINUAR = "continuar"
         const val FAVORITOS = "favoritos"
         const val NOVIDADES = "novidades"
+        const val PARA_VOCE = "paravoce"
         fun categoria(id: String) = "c:$id"
     }
 }
@@ -73,10 +88,13 @@ data class Catalogo(
     /** Fileiras na ordem final, já com as categorias novas no fim. */
     fun ordemFileiras(): List<ConfigFileira> {
         val validas = buildSet {
-            add(ConfigFileira.CONTINUAR); add(ConfigFileira.FAVORITOS); add(ConfigFileira.NOVIDADES)
+            add(ConfigFileira.CONTINUAR); add(ConfigFileira.PARA_VOCE); add(ConfigFileira.FAVORITOS); add(ConfigFileira.NOVIDADES)
             categorias.forEach { add(ConfigFileira.categoria(it.id)) }
         }
         val lista = fileiras.filter { it.id in validas }.distinctBy { it.id }.toMutableList()
+        // "Você vai gostar" chegou depois: entra logo abaixo do "Continuar" na ordem que o pai já tinha.
+        val continuar = lista.indexOfFirst { it.id == ConfigFileira.CONTINUAR }
+        if (continuar >= 0 && lista.none { it.id == ConfigFileira.PARA_VOCE }) lista.add(continuar + 1, ConfigFileira(ConfigFileira.PARA_VOCE))
         for (id in validas) if (lista.none { it.id == id }) lista += ConfigFileira(id)
         return lista
     }
@@ -109,7 +127,7 @@ data class ItemSerie(val serie: Serie, val episodios: List<Video>) : Item {
     override val fundo get() = serie.fundo
 }
 
-enum class TipoFileira { CONTINUAR, FAVORITOS, NOVIDADES, CATEGORIA }
+enum class TipoFileira { CONTINUAR, PARA_VOCE, FAVORITOS, NOVIDADES, CATEGORIA }
 
 data class Fileira(
     val id: String,

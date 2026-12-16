@@ -22,7 +22,7 @@ class RepositorioTest {
         val json = ctx.assets.open("teste/catalogo.json").bufferedReader().readText()
         val prefs = ctx.getSharedPreferences("teste-" + System.nanoTime(), Context.MODE_PRIVATE)
         val arquivo = java.io.File.createTempFile("catalogo", ".json").also { it.delete() }
-        repo = Repositorio(Loja(arquivo) { Formato.ler(json) }, Memoria(prefs))
+        repo = Repositorio(Loja(arquivo) { Formato.ler(json) }, Memoria(prefs), app.vagalume.dados.Uso(prefs))
     }
 
     @Test fun noMaximoCincoFileirasSemVazias() {
@@ -95,5 +95,26 @@ class RepositorioTest {
         repo.loja.mudar { c -> c.copy(videos = c.videos.map { if (it.id == "spring") it.copy(duracaoMin = 0) else it }) }
         repo.aprenderDuracao("spring", 7 * 60_000L + 40_000)
         assertEquals(8, repo.catalogo.video("spring")!!.duracaoMin)
+    }
+
+    // ------------------------------------------------------------ fase 5
+
+    @Test fun recomendaParecidosComOQueAssistiu() {
+        assertTrue("sem histórico, sem recomendação", repo.paraVoce("p1").isEmpty())
+        repo.somarTempo("p1", "llamigos", 600) // assistiu um episódio de Caminandes (bichos)
+        val f = repo.paraVoce("p1").map { it.chave }
+        assertTrue(f.toString(), "s:caminandes" in f)
+        assertTrue("o mais parecido vem primeiro", f.first() == "s:caminandes")
+        val fileiras = repo.fileiras("p1").map { it.id }
+        assertTrue(fileiras.toString(), "paravoce" in fileiras)
+    }
+
+    @Test fun limiteDoPerfilNaTv() {
+        val p = repo.catalogo.perfil("p1")!!
+        assertTrue(repo.situacao(p).livre)
+        repo.somarTempo("p1", "llamigos", 60 * 60)
+        assertEquals(app.vagalume.dados.Bloqueio.TEMPO, repo.situacao(p).bloqueio)
+        repo.darMaisTempo("p1", 15)
+        assertEquals(15 * 60, repo.situacao(p).restanteSeg)
     }
 }

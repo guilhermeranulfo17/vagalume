@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import app.vagalume.dados.ItemSerie
 import app.vagalume.dados.ItemVideo
 import app.vagalume.dados.Repositorio
+import kotlinx.coroutines.delay
 
 sealed interface Tela {
     data object Abertura : Tela
@@ -34,6 +36,7 @@ fun AppVagalume(
     telaInicial: Tela = Tela.Abertura,
     infoPainel: () -> InfoPainel = { InfoPainel(null, "", "", null) },
     falador: app.vagalume.sistema.Falador? = null,
+    pinTv: PinDaTv? = null,
 ) {
     val versao = repo.versao // o painel mudou algo: redesenha
     val pilha = remember { mutableStateListOf(telaInicial) }
@@ -48,6 +51,14 @@ fun AppVagalume(
     BackHandler { voltar() }
 
     val atual = pilha.last()
+
+    // Tempo de tela: confere de novo a cada 15 s fora do vídeo (o horário pode acabar com a criança no menu).
+    // Durante o vídeo quem confere é o player, sem redesenhar o app.
+    var tique by remember { mutableIntStateOf(0) }
+    val noVideo = atual is Tela.Player
+    LaunchedEffect(noVideo) { if (!noVideo) while (true) { delay(15_000); tique++ } }
+    val situacao = remember(perfil, versao, tique, atual) { repo.situacao(perfil) }
+    val bloqueado = !situacao.livre && (atual == Tela.Inicio || atual is Tela.Serie)
     val abrirPainel: (() -> Unit)? = when (atual) {
         is Tela.Player, Tela.Painel, Tela.Abertura -> null
         else -> { { ir(Tela.Painel) } }
@@ -59,7 +70,8 @@ fun AppVagalume(
     CompositionLocalProvider(LocalAbrirPainel provides abrirPainel, LocalNomeApp provides (repo.catalogo.nome ?: "vagalume"),
         LocalFalador provides falador?.takeIf { repo.catalogo.falar }) {
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
-        when (atual) {
+        if (bloqueado) TelaDescanso(situacao.bloqueio, pinTv, aoLiberar = { m -> repo.darMaisTempo(perfil.id, m) }, abrirQr = { ir(Tela.Painel) })
+        else when (atual) {
             Tela.Abertura -> TelaAbertura {
                 val ativos = repo.perfisAtivos
                 if (ativos.size <= 1) recomecarCom(Tela.Inicio) else recomecarCom(Tela.Perfis)
@@ -69,7 +81,7 @@ fun AppVagalume(
                 perfilId = p.id
                 ir(Tela.Inicio)
             }
-            Tela.Inicio -> TelaInicio(repo, perfil, estadoInicio, aoAbrir = { item ->
+            Tela.Inicio -> TelaInicio(repo, perfil, estadoInicio, restanteSeg = situacao.restanteSeg, aoAbrir = { item ->
                 when (item) {
                     is ItemSerie -> ir(Tela.Serie(item.serie.id))
                     is ItemVideo -> ir(Tela.Player(item.video.id))
@@ -89,7 +101,7 @@ fun AppVagalume(
             is Tela.Player -> {
                 val video = repo.catalogo.video(atual.videoId)
                 if (video == null) LaunchedEffect(atual) { voltar() } else key(video.id) {
-                    TelaPlayer(repo, perfil, video, aoSair = { voltar() }, aoAbrirOutro = { outro ->
+                    TelaPlayer(repo, perfil, video, pinTv = pinTv, aoSair = { voltar() }, aoAbrirOutro = { outro ->
                         pilha[pilha.lastIndex] = Tela.Player(outro.id)
                     })
                 }

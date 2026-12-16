@@ -11,7 +11,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import app.vagalume.sistema.Rede
 import app.vagalume.ui.AppVagalume
+import app.vagalume.ui.ConferePin
 import app.vagalume.ui.InfoPainel
+import app.vagalume.ui.PinDaTv
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,8 +29,12 @@ class MainActivity : ComponentActivity() {
                 versaoNova = app.atualizador.nova,
             )
         }
+        val pinTv = object : PinDaTv {
+            override val temPin get() = app.seguranca.temPin
+            override fun conferir(pin: String) = app.seguranca.conferir(pin).let { ConferePin(it.ok, it.esperaSeg) }
+        }
         setContent {
-            TelaDeTV { AppVagalume(repo, aoSair = { finish() }, infoPainel = infoPainel, falador = app.falador) }
+            TelaDeTV { AppVagalume(repo, aoSair = { finish() }, infoPainel = infoPainel, falador = app.falador, pinTv = pinTv) }
         }
     }
 }

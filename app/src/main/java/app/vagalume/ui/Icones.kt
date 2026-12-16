@@ -54,6 +54,13 @@ object Icones {
         Traco("M12 6v13.5", true),
     )
     val DeNovo = criar("de-novo", Traco("M4.5 12a7.5 7.5 0 1 0 2.2-5.3", true), Traco("M4 3.5v4.5h4.5", true))
+    val Brilho = criar(
+        "brilho",
+        Traco("M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"),
+        Traco("M18.5 13.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"),
+        Traco("M18 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"),
+    )
+    val Cadeado = criar("cadeado", Traco("M5 11h14v10H5z"), Traco("M8 11V8a4 4 0 0 1 8 0v3", true))
     val Lua = criar("lua", Traco("M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"))
     val SemInternet = criar(
         "sem-internet",
@@ -109,6 +116,7 @@ object Icones {
         "continuar" -> Continuar
         "coracao" -> Coracao
         "estrela" -> Estrela
+        "brilho" -> Brilho
         "pata" -> Pata
         "livro" -> Livro
         "musica" -> Musica

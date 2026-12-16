@@ -71,6 +71,9 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
                     if (apagar) app.vagalume.sistema.Diagnostico.apagarErro(this)
                     app.vagalume.sistema.Diagnostico.resumo(this, BuildConfig.VERSION_NAME)
                 },
+                tempo = app.vagalume.painel.TempoPainel(repositorio, avisar = {
+                    Handler(Looper.getMainLooper()).post { repositorio.avisarMudanca() }
+                }),
             )
             if (runCatching { p.start(15_000, true) }.isSuccess) { portaPainel = porta; return@thread }
         }

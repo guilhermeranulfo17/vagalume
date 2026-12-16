@@ -216,4 +216,76 @@ class TelasTest {
         esperar(500)
         regra.onNodeWithText("Sem internet").assertDoesNotExist()
     }
+
+    // ---------------------------------------------------------------- fase 5
+
+    private class PinFalso : app.vagalume.ui.PinDaTv {
+        override val temPin = true
+        override fun conferir(pin: String) = app.vagalume.ui.ConferePin(pin == "2468")
+    }
+
+    /** Acabou o tempo: tela calma; o adulto aperta ☰, digita o PIN na TV e dá mais 15 minutos. */
+    @Test fun acabouOTempoEPinNaTv() {
+        val app = prepararImagens()
+        val repo = app.repositorio
+        val perfil = repo.perfisAtivos.first()
+        repo.somarTempo(perfil.id, "wing-it", 60 * 60)
+        regra.setContent { TelaDeTV { AppVagalume(repo, aoSair = {}, telaInicial = Tela.Inicio, pinTv = PinFalso()) } }
+        esperar(1_000)
+        regra.onNodeWithText("Acabou o tempo de hoje").assertExists()
+        foto("19-acabou-o-tempo")
+        teclas(Key.Menu.keyCode)
+        regra.onNodeWithText("PIN do painel").assertExists()
+        // 2, 4, 6, 8 e OK no teclado da tela (começa no 1).
+        teclas(Key.DirectionRight.keyCode, Key.Enter.keyCode, Key.DirectionLeft.keyCode, Key.DirectionDown.keyCode, Key.Enter.keyCode,
+            Key.DirectionRight.keyCode, Key.DirectionRight.keyCode, Key.Enter.keyCode, Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode, Key.Enter.keyCode)
+        foto("20-pin-na-tv")
+        teclas(Key.DirectionDown.keyCode, Key.DirectionRight.keyCode, Key.Enter.keyCode)
+        esperar(1_000)
+        regra.onNodeWithText("Quanto tempo a mais?").assertExists()
+        foto("21-quanto-tempo")
+        teclas(Key.Enter.keyCode)
+        assertTrue(repo.uso.extraMin(perfil.id) == 15)
+        regra.onNodeWithText("Acabou o tempo de hoje").assertDoesNotExist()
+        regra.onNodeWithText("Faltam 15 min").assertExists()
+    }
+
+    @Test fun pinErradoNaoLibera() {
+        val app = prepararImagens()
+        val repo = app.repositorio
+        val perfil = repo.perfisAtivos.first()
+        repo.somarTempo(perfil.id, "wing-it", 60 * 60)
+        regra.setContent { TelaDeTV { AppVagalume(repo, aoSair = {}, telaInicial = Tela.Inicio, pinTv = PinFalso()) } }
+        esperar(1_000)
+        teclas(Key.Menu.keyCode)
+        repeat(4) { teclas(Key.Enter.keyCode) } // 1111
+        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionRight.keyCode, Key.DirectionRight.keyCode, Key.Enter.keyCode)
+        esperar(1_000)
+        regra.onNodeWithText("PIN errado").assertExists()
+        voltarNoControle()
+        regra.onNodeWithText("Acabou o tempo de hoje").assertExists()
+        assertTrue(repo.uso.extraMin(perfil.id) == 0)
+    }
+
+    @Test fun poucoTempoNoCanto() {
+        val app = prepararImagens()
+        app.repositorio.somarTempo(app.repositorio.perfisAtivos.first().id, "wing-it", 52 * 60)
+        abrir(Tela.Inicio)
+        regra.onNodeWithText("Faltam 8 min").assertExists()
+    }
+
+    /** Sem tempo, nem o player começa: mostra a tela calma. */
+    @Test fun playerSemTempo() {
+        val app = prepararImagens()
+        app.repositorio.somarTempo(app.repositorio.perfisAtivos.first().id, "wing-it", 60 * 60)
+        abrir(Tela.Player("wing-it"))
+        regra.onNodeWithText("Acabou o tempo de hoje").assertExists()
+    }
+
+    @Test fun horaDeDescansar() {
+        prepararImagens()
+        regra.setContent { TelaDeTV { app.vagalume.ui.TelaDescanso(app.vagalume.dados.Bloqueio.TARDE, null, {}, null) } }
+        esperar(500)
+        foto("22-hora-de-descansar")
+    }
 }

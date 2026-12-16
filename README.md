@@ -37,7 +37,7 @@ No painel dá para:
 - **Adicionar:** colar o link de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos.
 - **Vídeos:** editar nome, capa, categorias, série e episódio, quem pode ver; esconder sem apagar; apagar.
 - **Na TV:** escolher o destaque do topo e a ordem das fileiras (a TV mostra no máximo 5).
-- **Perfis:** nome, foto, ligar/desligar. Os nomes e fotos ficam só na TV.
+- **Tempo:** nome, foto, ligar/desligar cada perfil; limite por dia, horário permitido, quanto tempo foi usado hoje, **+15 / +30 min** e o que cada um assistiu nos últimos 7 dias. Os nomes e fotos ficam só na TV.
 - **Mais:** atualizar o app, backup, apagar os vídeos de exemplo, trocar o PIN.
 
 O painel só funciona dentro de casa (mesmo Wi-Fi) e com o Vagalume aberto na TV. Nada fica exposto na internet.
@@ -52,6 +52,19 @@ Depois de 5 PINs errados seguidos, o painel espera um pouco antes de deixar tent
 
 No painel: **Mais → Backup → Baixar** salva um arquivo `vagalume-backup.json` no celular (vídeos, séries, perfis, fotos e fileiras).
 Para restaurar (TV nova ou app reinstalado): **Mais → Backup → Restaurar** e escolha o arquivo. O que está na TV é trocado pelo backup.
+
+## Tempo de tela
+
+- Cada perfil começa com **1 hora por dia** (muda no painel: **Tempo → Limite**). Só conta o tempo com vídeo tocando.
+- **Horário permitido** (ex.: 8h às 19h, horário de Brasília) começa desligado; liga no mesmo lugar.
+- Faltando **5 minutos**, a TV mostra uma lua no alto e fala "faltam cinco minutinhos".
+- Se o tempo acabar no meio de um vídeo e faltar pouco (até 10 min, ajustável), o vídeo termina. Se faltar muito, para.
+- Quando acaba, aparece uma tela calma: **"Acabou o tempo de hoje. Amanhã tem mais!"** (ou "Hora de descansar", fora do horário).
+- **Dar mais tempo:** pelo celular (Tempo → +15 min, ou o aviso no alto da aba Vídeos) ou **na própria TV**: na tela calma, aperte **☰**, digite o PIN do painel com as setas e escolha +15, +30 ou +1 hora.
+- O tempo fica gravado na TV: fechar o app ou desligar a TV não zera o dia. O dia vira à meia-noite de Brasília. Se o relógio da TV atrasar, o dia não volta para trás.
+- O painel mostra, por perfil, os minutos de cada dia e o que foi assistido (últimos 7 dias; a TV guarda até 35).
+- O app só controla o tempo **dentro do Vagalume**. Para a criança não abrir outros apps, use o controle dos pais da própria Fire TV (Configurações → Preferências → Controle dos pais), que pede o PIN da Amazon.
+- O backup leva os limites de cada perfil, mas não o histórico de minutos.
 
 ## Atualizar
 

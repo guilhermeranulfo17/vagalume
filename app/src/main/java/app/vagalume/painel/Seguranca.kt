@@ -96,6 +96,14 @@ class Seguranca(private val arquivo: File, private val relogio: () -> Long = Sys
         Resultado(true, sessao = novaSessao())
     }
 
+    /** Confere o PIN digitado na TV (sem abrir sessão de celular). Erros contam para o bloqueio. */
+    fun conferir(pin: String): Resultado = synchronized(trava) {
+        esperaSeg().let { if (it > 0) return Resultado(false, it) }
+        if (!dados.has("pin") || !pinConfere(pin)) return falhou()
+        zerarFalhas()
+        Resultado(true)
+    }
+
     private fun pinValido(pin: String) = pin.length in 4..8 && pin.all { it in '0'..'9' }
 
     private fun salvarPin(pin: String) {

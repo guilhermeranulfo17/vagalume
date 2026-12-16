@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 
-class Repositorio(val loja: Loja, val memoria: Memoria) {
+class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
 
     /** Aumenta a cada mudança (progresso, favorito, painel) para as telas se atualizarem. */
     var versao by mutableIntStateOf(0)
@@ -39,6 +39,70 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
     fun alternarFavorito(perfil: String, item: Item) {
         memoria.alternarFavorito(perfil, item.chave)
         versao++
+    }
+
+    // ------------------------------------------------------------ tempo de tela
+
+    /** Se o perfil pode assistir agora e quanto tempo ainda tem. */
+    fun situacao(perfil: Perfil, agora: Long = System.currentTimeMillis()): Situacao {
+        val dia = uso.hoje(agora)
+        val liberado = ((uso.liberadoAte(perfil.id) - agora) / 1000).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        return Tempo.situacao(perfil, uso.usadoSeg(perfil.id, dia), uso.extraMin(perfil.id, dia), uso.minutoDoDia(agora), liberado)
+    }
+
+    /** Soma tempo assistido (o player chama a cada poucos segundos, sem redesenhar o app). */
+    fun somarTempo(perfil: String, videoId: String, seg: Int) = uso.somar(perfil, videoId, seg)
+
+    fun darMaisTempo(perfil: String, minutos: Int) { uso.darMais(perfil, minutos); versao++ }
+
+    // ------------------------------------------------------------ recomendações
+
+    /**
+     * Do que este perfil gosta, pelo que assistiu nos últimos 14 dias (o mais recente pesa mais)
+     * e pelos favoritos. Chaves: "c:categoria" e "s:serie". Tudo calculado aqui, nada sai da TV.
+     */
+    fun gostos(perfil: String): Map<String, Double> {
+        val pesos = mutableMapOf<String, Double>()
+        fun somar(v: Video, peso: Double) {
+            v.categorias.forEach { pesos.merge("c:$it", peso, Double::plus) }
+            v.serieId?.let { pesos.merge("s:$it", peso, Double::plus) }
+        }
+        uso.historico(perfil, 14).forEachIndexed { i, dia ->
+            val recente = Math.pow(0.85, i.toDouble())
+            dia.videos.forEach { (id, seg) -> catalogo.video(id)?.let { somar(it, recente * minOf(seg, 3_600) / 600.0) } }
+        }
+        for (chave in memoria.favoritos(perfil)) {
+            val id = chave.substringAfter(':')
+            if (chave.startsWith("v:")) catalogo.video(id)?.let { somar(it, 2.0) }
+            if (chave.startsWith("s:")) { pesos.merge("s:$id", 2.0, Double::plus); catalogo.episodios(id).firstOrNull()?.categorias?.forEach { pesos.merge("c:$it", 1.0, Double::plus) } }
+        }
+        return pesos
+    }
+
+    private fun nota(item: Item, gostos: Map<String, Double>, agora: Long): Double {
+        val videos = when (item) { is ItemVideo -> listOf(item.video); is ItemSerie -> item.episodios }
+        val categorias = videos.flatMap { it.categorias }.toSet()
+        val novo = videos.maxOfOrNull { it.adicionadoEm }?.let { if (agora - it < 7 * 86_400_000L) 0.5 else 0.0 } ?: 0.0
+        return categorias.sumOf { gostos["c:$it"] ?: 0.0 } + (if (item is ItemSerie) (gostos["s:${item.serie.id}"] ?: 0.0) * 1.5 else 0.0) + novo
+    }
+
+    /** "Você vai gostar": parecidos com o que assistiu, sem repetir o que já viu ou está vendo. */
+    fun paraVoce(perfil: String, agora: Long = System.currentTimeMillis()): List<Item> {
+        val gostos = gostos(perfil)
+        if (gostos.isEmpty()) return emptyList()
+        val progressos = memoria.todosProgressos(perfil)
+        return agrupar(videosDo(perfil).sortedByDescending { it.adicionadoEm }, perfil)
+            .filter { item ->
+                when (item) {
+                    is ItemVideo -> item.video.id !in progressos
+                    is ItemSerie -> item.episodios.any { progressos[it.id]?.terminou != true }
+                }
+            }
+            .map { it to nota(it, gostos, agora) }
+            .filter { it.second > 0.5 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .take(MAX_NOVIDADES)
     }
 
     /** Junta episódios de uma mesma série numa capa só. */
@@ -78,6 +142,8 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
                     .let { Fileira(cfg.id, "Continuar assistindo", "continuar", TipoFileira.CONTINUAR, it) }
                 ConfigFileira.FAVORITOS ->
                     Fileira(cfg.id, "Favoritos", "coracao", TipoFileira.FAVORITOS, todos.filter { it.chave in favoritos })
+                ConfigFileira.PARA_VOCE ->
+                    Fileira(cfg.id, "Você vai gostar", "brilho", TipoFileira.PARA_VOCE, paraVoce(perfil))
                 ConfigFileira.NOVIDADES ->
                     Fileira(cfg.id, "Novidades", "estrela", TipoFileira.NOVIDADES, todos.take(MAX_NOVIDADES))
                 else -> {
@@ -134,8 +200,18 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
             val eps = catalogo.episodios(sid).filter { visivel(it, perfil) }
             eps.getOrNull(eps.indexOfFirst { it.id == atual.id } + 1)?.takeIf { it.id != atual.id }
         }
-        val parecidos = outros.filter { v -> v.categorias.any { it in atual.categorias } }
-        return (listOfNotNull(proximoDaSerie) + parecidos + outros).distinctBy { it.id }.take(3)
+        // Parecidos com este vídeo primeiro; entre eles, o que o perfil mais gosta. O que já terminou vai para o fim.
+        val gostos = gostos(perfil)
+        val progressos = memoria.todosProgressos(perfil)
+        val ordenados = outros.sortedByDescending { v ->
+            val mesmo = v.categorias.count { it in atual.categorias } * 3.0
+            val gosto = v.categorias.sumOf { gostos["c:$it"] ?: 0.0 } + (v.serieId?.let { gostos["s:$it"] } ?: 0.0)
+            val visto = if (progressos[v.id]?.terminou == true) -10.0 else 0.0
+            mesmo + gosto + visto
+        }
+        // Da mesma série, só o próximo episódio (não enche o fim com a série toda).
+        val semSerieRepetida = ordenados.filter { it.serieId == null || it.serieId != atual.serieId }
+        return (listOfNotNull(proximoDaSerie) + semSerieRepetida).distinctBy { it.id }.take(3)
     }
 
     companion object {
@@ -144,7 +220,7 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
 
         fun criar(context: Context): Repositorio {
             val loja = Loja(File(context.filesDir, "catalogo.json")) { semente(context) }
-            return Repositorio(loja, Memoria.abrir(context))
+            return Repositorio(loja, Memoria.abrir(context), Uso.abrir(context))
         }
 
         /** Primeira vez: começa com os vídeos de teste (marcados para poder apagar de uma vez). */

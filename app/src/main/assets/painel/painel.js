@@ -36,6 +36,8 @@ const ICONES = {
   baixar: [["M12 4v11M7 10l5 5 5-5M5 20h14", 1]],
   subir: [["M12 20V9M7 14l5-5 5 5M5 4h14", 1]],
   serie: [["M4 8h16v12H4z", 1], ["M7 5h10M9.5 2.5h5", 1]],
+  brilho: [["M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"], ["M18.5 13.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"], ["M18 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"]],
+  relogio: [["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", 1], ["M12 7v5l3 2", 1]],
 };
 const ICONES_CATEGORIA = ["pata", "livro", "musica", "estrela", "lua", "coracao", "carro", "bola", "foguete", "flor", "peixe", "sol", "dino", "pincel"];
 
@@ -175,7 +177,7 @@ function navegacao() {
     item("videos", "videos", "Vídeos"),
     item("inicio", "tv", "Na TV"),
     item("adicionar", "mais", "Adicionar", ".mais-grande"),
-    item("perfis", "pessoas", "Perfis"),
+    item("perfis", "relogio", "Tempo"),
     item("mais", "ajustes", "Mais"));
 }
 
@@ -234,6 +236,9 @@ function semAcento(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, ""
 function telaVideos(main) {
   const d = estado.dados;
   main.append(el("h1", {}, "Vídeos"));
+  const semTempo = el("div");
+  main.append(semTempo);
+  avisoSemTempo(semTempo);
 
   if (d.temTeste) {
     main.append(el("div.caixa.destaque-amarelo", {},
@@ -965,11 +970,129 @@ function escolherDestaque() {
 // ------------------------------------------------------------------ perfis
 function telaPerfis(main) {
   const d = estado.dados;
-  main.append(el("h1", {}, "Perfis"), el("p.dica", {}, "Cada perfil tem o seu \"continuar assistindo\" e os seus favoritos. Nomes e fotos ficam só na TV."));
+  main.append(el("h1", {}, "Perfis e tempo"), el("p.dica", {}, "Cada perfil tem o seu tempo por dia, o seu \"continuar assistindo\" e os seus favoritos. Nomes e fotos ficam só na TV."));
   const grade = el("div.perfis", {}, d.perfis.map((p) => el("div.perfil" + (p.ativo ? "" : ".desligado"), { onclick: () => editarPerfil(p), role: "button", tabindex: 0 },
-    el("div.foto", {}, el("img", { src: img(p.foto), alt: "" })), el("b", {}, p.nome), el("small", {}, p.ativo ? "Ligado" : "Desligado"))));
+    el("div.foto", {}, el("img", { src: img(p.foto), alt: "" })), el("b", {}, p.nome), el("small", {}, p.ativo ? resumoLimite(p) : "Desligado"))));
   if (d.perfis.length < 4) grade.append(el("div.perfil.novo", { onclick: () => editarPerfil(null), role: "button", tabindex: 0 }, el("div", {}, icone("mais"), el("div", {}, "Novo perfil"))));
-  main.append(grade, el("p.miuda", { style: "margin-top:16px" }, "Com só um perfil ligado, a TV pula a tela \"Quem vai assistir?\"."));
+  const tempo = el("div", {}, el("div.carregando", { style: "padding:10px" }, el("div.girando")));
+  main.append(grade, el("p.miuda", { style: "margin-top:12px" }, "Toque num perfil para mudar nome, foto e limite de tempo. Com só um perfil ligado, a TV pula a tela \"Quem vai assistir?\"."),
+    el("h2", {}, "Hoje"), tempo);
+  pintarTempo(tempo);
+}
+
+// ------------------------------------------------------------------ tempo de tela
+function hora(min) { return String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0"); }
+function minDeHora(t) { const [h, m] = (t || "").split(":").map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; }
+function duracao(min) { return min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : ""); }
+function resumoLimite(p) {
+  const partes = [p.limiteMin ? duracao(p.limiteMin) + " por dia" : "Sem limite"];
+  if (p.inicioMin != null && p.fimMin != null) partes.push(hora(p.inicioMin) + "–" + hora(p.fimMin));
+  return partes.join(" · ");
+}
+const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function nomeDia(iso, i) { if (i === 0) return "Hoje"; if (i === 1) return "Ontem"; return DIAS[new Date(iso + "T12:00:00").getDay()]; }
+function situacaoTexto(t, p) {
+  if (t.bloqueio === "TEMPO") return ["Acabou o tempo de hoje", "parou"];
+  if (t.bloqueio === "CEDO") return ["Antes do horário (começa " + hora(p.inicioMin) + ")", "parou"];
+  if (t.bloqueio === "TARDE") return ["Fora do horário (acabou " + hora(p.fimMin) + ")", "parou"];
+  if (t.restanteMin == null) return ["Pode assistir · sem limite", "livre"];
+  return ["Pode assistir · faltam " + duracao(t.restanteMin), t.restanteMin <= 10 ? "pouco" : "livre"];
+}
+
+async function darMais(perfilId, minutos) {
+  try {
+    await api("POST", "/api/tempo/" + perfilId, { minutos });
+    avisar("+" + minutos + " min liberados na TV.");
+    return true;
+  } catch (e) { avisar(e.message, true); return false; }
+}
+
+async function pintarTempo(caixa) {
+  let r;
+  try { r = await api("GET", "/api/tempo"); } catch (e) { trocar(caixa, el("p.miuda", {}, e.message)); return; }
+  const d = estado.dados;
+  const cartoes = d.perfis.filter((p) => p.ativo).map((p) => {
+    const t = r.perfis.find((x) => x.id === p.id);
+    if (!t) return null;
+    const [frase, tipo] = situacaoTexto(t, p);
+    const limite = p.limiteMin ? p.limiteMin + t.extraMin : null;
+    const fracao = limite ? Math.min(1, t.usadoMin / limite) : 0;
+    const detalhe = el("div.dia-detalhe");
+    const barras = el("div.semana", {}, t.historico.slice().reverse().map((dia, j) => {
+      const i = t.historico.length - 1 - j;
+      const maior = Math.max(60, p.limiteMin || 0, ...t.historico.map((x) => x.minutos));
+      const b = el("button.dia" + (i === 0 ? ".sel" : ""), { onclick: () => { barras.querySelectorAll(".dia").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); pintarDia(detalhe, dia, i); } },
+        el("span.valor", {}, dia.minutos ? String(dia.minutos) : ""),
+        el("span.coluna", {}, el("i", { style: "height:" + Math.max(dia.minutos ? 4 : 0, Math.round((dia.minutos / maior) * 100)) + "%" })),
+        el("span.nome", {}, nomeDia(dia.dia, i)));
+      return b;
+    }));
+    pintarDia(detalhe, t.historico[0], 0);
+    return el("div.caixa.tempo", {},
+      el("div.tempo-topo", {},
+        el("img.mini", { src: img(p.foto), alt: "" }),
+        el("div", { style: "flex:1;min-width:0" }, el("b", {}, p.nome), el("div.estado." + tipo, {}, frase))),
+      el("div.medidor", {}, el("i", { style: "width:" + Math.round(fracao * 100) + "%" })),
+      el("p.miuda", { style: "margin:6px 0 0" }, "Assistiu " + duracao(t.usadoMin) + " hoje" + (limite ? " de " + duracao(limite) : "") + (t.extraMin ? " (com +" + t.extraMin + " min liberados)" : "")),
+      el("div.botoes", { style: "margin-top:12px" },
+        [15, 30].map((m) => el("button.btn.pequeno" + (tipo === "parou" && m === 15 ? ".forte" : ""), { onclick: async (ev) => { ev.target.disabled = true; if (await darMais(p.id, m)) pintarTempo(caixa); else ev.target.disabled = false; } }, "+" + m + " min")),
+        el("button.btn.pequeno", { onclick: () => ajustarTempo(p) }, icone("relogio"), "Limite")),
+      el("h3", {}, "Últimos 7 dias"), barras, detalhe);
+  });
+  trocar(caixa, cartoes, !r.relogioOk ? el("div.alerta.info", {}, icone("alerta"), el("span", {}, "O relógio da TV parece errado agora. O horário permitido só volta a valer quando a TV acertar a hora (ligada na internet).")) : null,
+    el("p.miuda", {}, "Só conta o tempo com vídeo tocando. Os minutos ficam guardados na TV: desligar não zera o dia."));
+}
+
+function pintarDia(caixa, dia, i) {
+  if (!dia.videos.length) { trocar(caixa, el("p.miuda", { style: "margin:8px 0 0" }, i === 0 ? "Nada assistido hoje ainda." : "Nada assistido neste dia.")); return; }
+  trocar(caixa, el("ul.vistos", {}, dia.videos.map((v) => el("li", {},
+    v.capa ? el("img", { src: img(v.capa), alt: "" }) : el("span.sem"),
+    el("span.t", {}, v.serie ? el("small", {}, v.serie) : null, v.titulo),
+    el("b", {}, duracao(v.minutos))))));
+}
+
+function ajustarTempo(p) {
+  const comLimite = interruptor("Limite por dia", "Quando acabar, a TV mostra uma tela calma: \"amanhã tem mais\".", p.limiteMin != null);
+  const minutos = el("select.entrada", {}, [15, 30, 45, 60, 90, 120, 150, 180, 240].map((m) => el("option", { value: m }, duracao(m))));
+  minutos.value = String(p.limiteMin || 60);
+  if (!minutos.value) minutos.append(el("option", { value: p.limiteMin, selected: true }, duracao(p.limiteMin)));
+  const comHorario = interruptor("Horário permitido", "Fora dele a TV mostra \"hora de descansar\". Fuso de Brasília.", p.inicioMin != null);
+  const inicio = el("input.entrada", { type: "time", value: hora(p.inicioMin ?? 480) });
+  const fim = el("input.entrada", { type: "time", value: hora(p.fimMin ?? 1140) });
+  const tolerancia = el("select.entrada", {}, [0, 5, 10, 15, 20, 30].map((m) => el("option", { value: m }, m ? "Até " + m + " min" : "Não deixa terminar")));
+  tolerancia.value = String(p.toleranciaMin ?? 10);
+  const blocoLimite = el("label.campo", {}, el("span", {}, "Minutos por dia"), minutos);
+  const blocoHorario = el("div.duas", {}, el("label.campo", {}, el("span", {}, "Das"), inicio), el("label.campo", {}, el("span", {}, "Até"), fim));
+  const mostrar = () => { blocoLimite.hidden = !comLimite.valor(); blocoHorario.hidden = !comHorario.valor(); };
+  comLimite.addEventListener("change", mostrar); comHorario.addEventListener("change", mostrar); mostrar();
+  const salvar = el("button.btn.forte", { onclick: async () => {
+    const corpo = { limiteMin: comLimite.valor() ? Number(minutos.value) : null, toleranciaMin: Number(tolerancia.value) };
+    if (comHorario.valor()) {
+      const a = minDeHora(inicio.value), b = minDeHora(fim.value);
+      if (a == null || b == null) return avisar("Escolha o começo e o fim do horário.", true);
+      if (a >= b) return avisar("O fim do horário precisa ser depois do começo.", true);
+      Object.assign(corpo, { inicioMin: a, fimMin: b });
+    } else Object.assign(corpo, { inicioMin: null, fimMin: null });
+    salvar.disabled = true;
+    try { await api("PUT", "/api/perfis/" + p.id, corpo); await carregarTudo(); avisar("Tempo de " + p.nome + " salvo."); desenhar(); }
+    catch (e) { avisar(e.message, true); salvar.disabled = false; }
+  } }, icone("check"), "Salvar");
+  abrirJanela("Tempo de " + p.nome,
+    el("div.caixa", {}, comLimite, blocoLimite),
+    el("div.caixa", {}, comHorario, blocoHorario),
+    el("label.campo", {}, el("span", {}, "Se acabar no meio do vídeo, deixa terminar?"), tolerancia),
+    el("p.miuda", {}, "Faltando 5 minutos, a TV avisa com uma lua e uma voz calma."),
+    el("div.botoes", {}, salvar));
+}
+
+/** No alto da aba Vídeos: perfil que ficou sem tempo, com o botão de liberar à mão. */
+async function avisoSemTempo(alvo) {
+  let r;
+  try { r = await api("GET", "/api/tempo"); } catch (e) { return; }
+  const parados = r.perfis.filter((t) => t.bloqueio !== "NENHUM").map((t) => [t, estado.dados.perfis.find((p) => p.id === t.id && p.ativo)]).filter(([, p]) => p);
+  trocar(alvo, parados.map(([t, p]) => el("div.alerta.info", {}, icone("lua"),
+    el("span", { style: "flex:1" }, el("b", {}, p.nome + ": "), situacaoTexto(t, p)[0].toLowerCase() + "."),
+    el("button.btn.pequeno", { onclick: async (ev) => { ev.target.disabled = true; if (await darMais(p.id, 15)) avisoSemTempo(alvo); } }, "+15 min"))));
 }
 
 function editarPerfil(p) {
@@ -994,6 +1117,7 @@ function editarPerfil(p) {
     } }, icone("foto"), "Escolher foto")),
     el("label.campo", {}, el("span", {}, "Nome"), nome),
     p ? el("div.caixa", {}, ligado) : null,
+    p ? el("button.btn.largo", { style: "margin-top:4px", onclick: () => { fecharJanela(); ajustarTempo(p); } }, icone("relogio"), "Tempo por dia: " + resumoLimite(p)) : null,
     el("div.botoes", {},
       p ? el("button.btn.perigo", { "aria-label": "Apagar perfil", onclick: async () => {
         if (!(await confirmar("Apagar o perfil \"" + p.nome + "\"?", "O \"continuar assistindo\" e os favoritos dele se perdem.", "Apagar", true))) return;
