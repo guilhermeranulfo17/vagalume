@@ -72,7 +72,7 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
     // O Stick tem pouca memória e pouco espaço: limita os caches de imagens.
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
             .diskCache { DiskCache.Builder().directory(File(cacheDir, "capas")).maxSizeBytes(60L * 1024 * 1024).build() }
             // Registrado à mão (não depende de descoberta automática, que o encolhimento do APK pode apagar).
             .components { add(OkHttpNetworkFetcherFactory()) }

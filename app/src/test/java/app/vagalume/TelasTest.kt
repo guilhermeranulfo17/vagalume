@@ -110,6 +110,8 @@ class TelasTest {
         foto("13-nome-na-tela")
     }
     @Test fun perfis() { abrir(Tela.Perfis); foto("6-perfis") }
+    // Antes do vídeo começar aparece a capa escurecida (não uma tela preta).
+    @Test fun playerCarregando() { abrir(Tela.Player("wing-it")); foto("16-player-carregando") }
     @Test fun fimDoVideo() {
         val app = prepararImagens()
         val v = app.repositorio.catalogo.video("gran-dillama")!!
@@ -140,4 +142,15 @@ class TelasTest {
     }
 
     @Test fun serie() { abrir(Tela.Serie("caminandes")); foto("7-serie") }
+    // Já viu o primeiro episódio: a série abre no próximo, com o selo "Próximo" e "Episódio X de N".
+    @Test fun serieComProximo() {
+        val app = prepararImagens()
+        val eps = app.repositorio.catalogo.episodios("caminandes")
+        app.repositorio.salvarProgresso(app.repositorio.perfisAtivos.first().id, eps.first().id, 100_000, 100_000)
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Serie("caminandes")) } }
+        esperar(1_500)
+        regra.onNodeWithText("Próximo").assertExists()
+        regra.onNodeWithText("Episódio ${eps[1].episodio} · 2 de ${eps.size}").assertExists()
+        foto("15-serie-proximo")
+    }
 }

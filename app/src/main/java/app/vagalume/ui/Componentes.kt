@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,22 +47,61 @@ fun Modifier.brilho(ativo: Boolean, forma: androidx.compose.ui.graphics.Shape): 
     if (!ativo) this else this.shadow(22.dp, forma, clip = false, ambientColor = Cores.Vagalume, spotColor = Cores.Vagalume)
 
 @Composable
-fun Imagem(endereco: String, modifier: Modifier = Modifier, reserva: (@Composable () -> Unit)? = null) {
+fun Imagem(
+    endereco: String,
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f,
+    grande: Boolean = false,
+    reserva: (@Composable () -> Unit)? = null,
+) {
     if (endereco.isBlank()) { reserva?.invoke(); return }
     val context = LocalContext.current
-    val modelo = remember(endereco) { Imagens.resolver(context, endereco) }
+    // Áreas grandes tentam a capa em alta do YouTube e descem de qualidade se ela não existir.
+    val opcoes = remember(endereco, grande) { Imagens.opcoes(endereco, grande) }
+    var tentativa by remember(endereco, grande) { mutableIntStateOf(0) }
+    val modelo = remember(opcoes, tentativa) { Imagens.resolver(context, opcoes[tentativa.coerceAtMost(opcoes.lastIndex)]) }
     // Imagem que não abriu (internet caiu, link quebrado): mostra a reserva em vez de um quadrado vazio.
-    var falhou by remember(endereco) { mutableStateOf(false) }
+    var falhou by remember(endereco, grande) { mutableStateOf(false) }
     if (falhou && reserva != null) { reserva(); return }
     AsyncImage(
-        model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
-        onError = { falhou = true }, onSuccess = { falhou = false },
+        model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier, alpha = alpha,
+        onError = {
+            Imagens.naoExiste(opcoes[tentativa.coerceAtMost(opcoes.lastIndex)])
+            if (tentativa < opcoes.lastIndex) tentativa++ else falhou = true
+        },
+        onSuccess = { falhou = false },
     )
 }
 
 /** Imagens enviadas pelo painel ficam numa pasta do app: "imagem:nome.jpg". */
 object Imagens {
     const val PREFIXO = "imagem:"
+    private val CAPA_YOUTUBE = Regex("""^https://i\.ytimg\.com/vi/([\w-]{11})/\w+\.jpg$""")
+    private val semVersao: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+
+    /** Endereços a tentar, do melhor para o mais simples. Lembra quais não existem para não pedir de novo. */
+    fun opcoes(endereco: String, grande: Boolean): List<String> {
+        val id = CAPA_YOUTUBE.find(endereco)?.groupValues?.get(1)
+        if (!grande || id == null) return listOf(endereco)
+        val lista = (listOf("maxresdefault", "sddefault").map { "https://i.ytimg.com/vi/$id/$it.jpg" } + endereco).distinct()
+        return lista.filter { it !in semVersao }.ifEmpty { listOf(endereco) }
+    }
+
+    fun naoExiste(endereco: String) { if (CAPA_YOUTUBE.matches(endereco)) semVersao += endereco }
+
+    /** Busca a imagem antes de ela aparecer (já no tamanho em que vai ser desenhada). */
+    fun precarregar(context: Context, endereco: String, larguraPx: Int, alturaPx: Int, grande: Boolean = false) {
+        if (endereco.isBlank()) return
+        val url = opcoes(endereco, grande).first()
+        val pedido = coil3.request.ImageRequest.Builder(context)
+            .data(resolver(context, url))
+            .size(larguraPx, alturaPx)
+            .scale(coil3.size.Scale.FILL)
+            .listener(onError = { _, _ -> naoExiste(url) })
+            .build()
+        coil3.SingletonImageLoader.get(context).enqueue(pedido)
+    }
+
     fun pasta(context: Context) = File(context.filesDir, "imagens")
     fun resolver(context: Context, endereco: String): Any =
         if (endereco.startsWith(PREFIXO)) File(pasta(context), endereco.removePrefix(PREFIXO).substringAfterLast('/')) else endereco
@@ -89,7 +129,7 @@ fun Capa(
             .clip(forma)
             .background(Cores.NavyEscuro),
     ) {
-        Imagem(imagem, Modifier.fillMaxSize()) { CapaSemImagem(nome ?: "", Modifier.fillMaxSize()) }
+        Imagem(imagem, Modifier.fillMaxSize(), alpha = if (selecionada) 1f else 0.8f) { CapaSemImagem(nome ?: "", Modifier.fillMaxSize()) }
         if (nome != null) {
             Box(
                 Modifier.fillMaxWidth().height(altura * 0.5f).align(Alignment.BottomStart)
@@ -111,7 +151,6 @@ fun Capa(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progresso.coerceIn(0.04f, 1f)).background(Cores.Vagalume))
             }
         }
-        if (!selecionada) Box(Modifier.fillMaxSize().background(Color(0x38000000)))
         if (selecionada) Box(Modifier.fillMaxSize().border(3.5.dp, Cores.Vagalume, forma))
     }
 }

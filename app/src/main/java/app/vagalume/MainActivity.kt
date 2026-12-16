@@ -3,11 +3,10 @@ package app.vagalume
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import app.vagalume.sistema.Rede
@@ -40,10 +39,8 @@ class MainActivity : ComponentActivity() {
  */
 @Composable
 fun TelaDeTV(conteudo: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val atual = LocalDensity.current
-        val larguraPx = with(atual) { maxWidth.toPx() }
-        val densidade = Density(density = larguraPx / 960f, fontScale = 1f)
-        CompositionLocalProvider(LocalDensity provides densidade) { conteudo() }
-    }
+    // Lida direto da tela (sem BoxWithConstraints, que acrescenta uma camada de composição ao app inteiro).
+    val larguraPx = LocalContext.current.resources.displayMetrics.widthPixels.toFloat()
+    val densidade = remember(larguraPx) { Density(density = larguraPx / 960f, fontScale = 1f) }
+    CompositionLocalProvider(LocalDensity provides densidade) { conteudo() }
 }

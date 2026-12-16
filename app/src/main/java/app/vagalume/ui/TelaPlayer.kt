@@ -82,6 +82,8 @@ class EstadoPlayer {
     var posicaoMs by mutableLongStateOf(0L)
     var duracaoMs by mutableLongStateOf(0L)
     var tocando by mutableStateOf(false)
+    /** Já tocou alguma vez (antes disso a capa cobre a tela enquanto o vídeo carrega). */
+    var comecou by mutableStateOf(false)
     var carregando by mutableStateOf(true)
     var terminou by mutableStateOf(false)
     var problema by mutableStateOf(Problema.NENHUM)
@@ -184,6 +186,13 @@ fun TelaPlayer(
             Fonte.YOUTUBE -> PlayerYoutube(video.endereco, inicioMs, estado, { legenda }) { controle = it }
         }
 
+        // Enquanto o vídeo não começa: a capa em tela cheia, escurecida (nada de tela preta nem do carregando do YouTube).
+        if (!estado.comecou && estado.problema == Problema.NENHUM) {
+            Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
+                Imagem(video.fundo.ifBlank { video.capa }, Modifier.fillMaxSize(), alpha = 0.55f, grande = true)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66070B16), Color(0xE6070B16)))))
+            }
+        }
         if (estado.carregando && estado.problema == Problema.NENHUM && !estado.terminou) Carregando(Modifier.align(Alignment.Center))
 
         AnimatedVisibility(
@@ -219,7 +228,7 @@ private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoP
                 if (s == Player.STATE_READY) { estado.problema = Problema.NENHUM; estado.duracaoMs = player.duration.coerceAtLeast(0) }
                 if (s == Player.STATE_ENDED) estado.terminou = true
             }
-            override fun onIsPlayingChanged(tocando: Boolean) { estado.tocando = tocando }
+            override fun onIsPlayingChanged(tocando: Boolean) { estado.tocando = tocando; if (tocando) estado.comecou = true }
             override fun onPlayerError(error: PlaybackException) {
                 estado.problema = when (error.errorCode) {
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -294,6 +303,7 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, lege
                     }
                     override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
                         estado.tocando = state == PlayerConstants.PlayerState.PLAYING
+                        if (estado.tocando) estado.comecou = true
                         estado.carregando = state == PlayerConstants.PlayerState.BUFFERING || state == PlayerConstants.PlayerState.UNSTARTED
                         if (state == PlayerConstants.PlayerState.PLAYING) {
                             estado.problema = Problema.NENHUM

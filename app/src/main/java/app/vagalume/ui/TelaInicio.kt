@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,6 +118,21 @@ fun TelaInicio(
     val item = if (estado.vendoDestaque && destaque != null) destaque else focado
     val favorito = remember(versao, item.chave) { repo.ehFavorito(perfil.id, item) }
 
+    // Busca antes as imagens que vêm a seguir: o fundo grande das capas vizinhas e as capas das fileiras de cima e de baixo.
+    val contexto = LocalContext.current
+    val dens = LocalDensity.current
+    LaunchedEffect(fileira.id, indice, versao) {
+        delay(300)
+        val (fl, fa) = with(dens) { 812.dp.roundToPx() to 240.dp.roundToPx() }
+        val (cl, ca) = with(dens) { 245.dp.roundToPx() to (245.dp * 9f / 16f).roundToPx() }
+        for (j in listOf(indice + 1, indice - 1, indice + 2)) fileira.itens.getOrNull(j)?.let { Imagens.precarregar(contexto, it.fundo, fl, fa, grande = true) }
+        for (vizinha in listOfNotNull(fileiras.getOrNull(linha + 1), fileiras.getOrNull(linha - 1))) {
+            val k = estado.indices[vizinha.id] ?: 0
+            vizinha.itens.drop((k - 1).coerceAtLeast(0)).take(5).forEach { Imagens.precarregar(contexto, it.capa, cl, ca) }
+            vizinha.itens.getOrNull(k)?.let { Imagens.precarregar(contexto, it.fundo, fl, fa, grande = true) }
+        }
+    }
+
     fun irParaLinha(nova: Int) { estado.fileiraId = fileiras[nova.coerceIn(0, fileiras.lastIndex)].id }
     fun irParaIndice(novo: Int) { estado.indices[fileira.id] = novo.coerceIn(0, fileira.itens.lastIndex) }
 
@@ -150,7 +168,13 @@ fun TelaInicio(
         Logo(Modifier.offset(28.dp, 20.dp))
         FotoPerfil(perfil.foto, 36.dp, modifier = Modifier.align(Alignment.TopEnd).offset((-48).dp, 22.dp))
 
-        Destaque(item, favorito, estado.zona == Zona.DESTAQUE, estado.botao, agora, repo.duracaoMin(perfil.id, item))
+        val proximoEp = remember(versao, item.chave) {
+            (item as? ItemSerie)?.let { s ->
+                val i = repo.proximoEpisodio(perfil.id, s.episodios)
+                if (s.episodios.take(i + 1).any { repo.progresso(perfil.id, it.id) != null }) s.episodios.getOrNull(i)?.let { i + 1 } else null
+            }
+        }
+        Destaque(item, favorito, estado.zona == Zona.DESTAQUE, estado.botao, agora, repo.duracaoMin(perfil.id, item), proximoEp)
 
         BarraIcones(fileiras, linha, estado.zona == Zona.BARRA)
 
@@ -162,10 +186,8 @@ fun TelaInicio(
                 Spacer(Modifier.width(7.dp))
                 BasicText(fileira.titulo, style = TituloFileira)
             }
-            Crossfade(fileira.id, animationSpec = tween(160), label = "fileira") { id ->
-                val f = fileiras.firstOrNull { it.id == id } ?: fileira
-                LinhaDeCapas(f, if (id == fileira.id) indice else (estado.indices[id] ?: 0), estado.zona == Zona.CAPAS)
-            }
+            // Troca de fileira na hora: animar desenharia duas fileiras juntas, o que pesa no Stick.
+            key(fileira.id) { LinhaDeCapas(fileira, indice, estado.zona == Zona.CAPAS) }
         }
     }
 }
@@ -199,13 +221,13 @@ private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
 }
 
 @Composable
-private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int, agora: Long, minutos: Int) {
+private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int, agora: Long, minutos: Int, proximoEp: Int? = null) {
     // Espera um instante antes de trocar a imagem grande: rolar rápido não pesa no aparelho.
     val fundo by produceState(item.fundo, item.fundo) { delay(120); value = item.fundo }
     val forma = RoundedCornerShape(16.dp)
     Box(Modifier.offset(100.dp, 68.dp).size(812.dp, 240.dp).clip(forma).background(Cores.NavyEscuro)) {
         Crossfade(fundo, animationSpec = tween(220), label = "fundo") {
-            Imagem(it, Modifier.fillMaxSize()) { CapaSemImagem(item.titulo, Modifier.fillMaxSize()) }
+            Imagem(it, Modifier.fillMaxSize(), grande = true) { CapaSemImagem(item.titulo, Modifier.fillMaxSize()) }
         }
         Box(
             Modifier.fillMaxSize().background(
@@ -235,7 +257,8 @@ private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int
                     minutos.takeIf { it > 0 }?.let { "$it min" },
                     item.video.episodio?.let { "Episódio $it" },
                 ).joinToString(" · ").ifEmpty { "Filme" }
-                is ItemSerie -> "Série · ${item.episodios.size} " + if (item.episodios.size == 1) "episódio" else "episódios"
+                is ItemSerie -> "Série · ${item.episodios.size} " + (if (item.episodios.size == 1) "episódio" else "episódios") +
+                    (proximoEp?.let { " · Próximo: episódio $it" } ?: "")
             }
             BasicText(meta, style = texto(13.sp, FontWeight.Bold, Cores.TextoSuave))
             Spacer(Modifier.height(17.dp))

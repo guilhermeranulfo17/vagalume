@@ -1,12 +1,15 @@
-Correção: "Atualizar a TV" pelo painel recusava o arquivo verdadeiro.
+Rodada de acabamento: menos travamento e visual mais caprichado.
 
-- No Android 9 (o do Fire Stick) o app lia a assinatura do arquivo baixado de um jeito que volta vazio, e dizia "não é do Vagalume original". Agora lê do jeito que o Android 9 entende. Esta versão precisa ser instalada uma vez pelo Downloader; as próximas o painel instala.
+Mais leve no Fire Stick
+- O app agora vem com um "roteiro de compilação": o Fire Stick deixa pronto o código das telas quando está parado (de madrugada, por exemplo). A navegação fica mais lisa depois disso.
+- Trocar de fileira não anima mais duas fileiras juntas; as capas apagadas não ganham uma camada extra por cima.
+- As imagens que vêm a seguir (capas vizinhas, fileira de cima e de baixo) são buscadas antes. Ao andar com o controle elas já estão prontas.
+- Mais memória para guardar capas: voltar para uma tela não recarrega as imagens.
 
-Ajustes pedidos depois do primeiro teste na TV.
+Visual
+- A imagem grande do topo e o fundo das séries usam a versão em alta do YouTube (até 1280 pixels), não a pequena.
+- Série: mostra "Episódio X de N", o nome do episódio escolhido e o selo "Próximo".
+- Destaque de série mostra "Próximo: episódio X" quando a criança já começou.
+- Antes do vídeo começar aparece a capa escurecida, e não uma tela preta.
 
-- Legenda: começa sempre desligada. No vídeo do YouTube, aperte ↑ ou ↓ no controle para ligar ou desligar.
-- Botão Assistir e coração: subindo pela barra de ícones da esquerda, o foco agora chega neles (antes travava na primeira fileira).
-- Nome na tela: no painel, em "Na TV" → "Nome na tela", escreva o nome que quiser no lugar de "vagalume".
-- Vídeo mais leve: o app faz menos trabalho enquanto o vídeo toca (menos redesenho da tela), sobrando fôlego para o vídeo no Stick.
-
-Da 0.4.2: capas do YouTube aparecem. Da 0.4.1: a TV vai sozinha até o vídeo que chegou pelo celular.
+Da 0.4.4: a atualização pelo painel funciona no Android 9.

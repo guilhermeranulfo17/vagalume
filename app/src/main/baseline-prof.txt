@@ -1,0 +1,12 @@
+# Perfil de compilação: o Fire Stick compila estes trechos antes de usar (menos engasgo ao navegar).
+# O próprio app: telas, dados, painel e player.
+HSPLapp/vagalume/**;->**(**)**
+Lapp/vagalume/**;
+# Compose e listas que desenham as fileiras.
+HSPLandroidx/compose/runtime/**;->**(**)**
+HSPLandroidx/compose/ui/**;->**(**)**
+HSPLandroidx/compose/foundation/**;->**(**)**
+HSPLandroidx/compose/animation/**;->**(**)**
+# Imagens (capas) e decodificação.
+HSPLcoil3/**;->**(**)**
+Lcoil3/**;
