@@ -21,6 +21,7 @@ import app.vagalume.ui.TelaPainel
 import androidx.compose.ui.test.onNodeWithText
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +88,26 @@ class TelasTest {
         regra.setContent { TelaDeTV { TelaPainel({ InfoPainel("192.168.0.12:8765", "K7PQ2M", "0.4.0", "0.5.0") }, aoVoltar = {}) } }
         esperar(500)
         foto("11-painel-versao-nova")
+    }
+    // O pai estava na barra de ícones, na segunda fileira: subir tem que chegar no Assistir e no coração.
+    @Test fun barraSobeAteOCurtir() {
+        val app = prepararImagens()
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio) } }
+        esperar(1_500)
+        val perfil = app.repositorio.perfisAtivos.first().id
+        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode,
+            Key.DirectionUp.keyCode, Key.DirectionUp.keyCode, Key.DirectionRight.keyCode)
+        foto("14-barra-subiu-no-curtir")
+        teclas(Key.Enter.keyCode)
+        assertTrue(app.repositorio.memoria.favoritos(perfil).isNotEmpty())
+    }
+    @Test fun nomeNaTela() {
+        val app = prepararImagens()
+        app.repositorio.loja.mudar { it.copy(nome = "Minha TV") }
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio) } }
+        esperar(1_500)
+        regra.onNodeWithText("Minha TV").assertExists()
+        foto("13-nome-na-tela")
     }
     @Test fun perfis() { abrir(Tela.Perfis); foto("6-perfis") }
     @Test fun fimDoVideo() {

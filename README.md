@@ -81,7 +81,7 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 
 | Botão | No início | No vídeo |
 |---|---|---|
-| Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ no topo vai para "Assistir" | ← volta 10 s, → avança 10 s |
+| Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ na primeira fileira (ou na barra) vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s; ↑ ou ↓ liga/desliga a legenda (YouTube) |
 | OK | abre a capa | pausa / continua |
 | ⏯ | abre a capa | pausa / continua |
 | Voltar | volta uma tela | sai do vídeo (guarda onde parou) |

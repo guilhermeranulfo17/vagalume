@@ -52,7 +52,7 @@ fun AppVagalume(
         else -> { { ir(Tela.Painel) } }
     }
 
-    CompositionLocalProvider(LocalAbrirPainel provides abrirPainel) {
+    CompositionLocalProvider(LocalAbrirPainel provides abrirPainel, LocalNomeApp provides (repo.catalogo.nome ?: "vagalume")) {
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
         when (atual) {
             Tela.Abertura -> TelaAbertura {

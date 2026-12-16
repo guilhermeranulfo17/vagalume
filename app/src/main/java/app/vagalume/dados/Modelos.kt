@@ -62,6 +62,8 @@ data class Catalogo(
     val fileiras: List<ConfigFileira> = emptyList(),
     /** Chave do item mostrado grande ao abrir ("v:id" ou "s:id"). Nulo = nenhum. */
     val destaque: String? = null,
+    /** Nome que aparece no logo da TV (escolhido no painel). Nulo = "vagalume". */
+    val nome: String? = null,
 ) {
     fun categoria(id: String) = categorias.firstOrNull { it.id == id }
     fun perfil(id: String) = perfis.firstOrNull { it.id == id }

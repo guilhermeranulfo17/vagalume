@@ -137,7 +137,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
-- Fase 4 (Painel): **v0.4.2 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer. A v0.4.2 faz as capas da internet (YouTube) aparecerem.
+- Fase 4 (Painel): **v0.4.3 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer. A v0.4.2 faz as capas da internet (YouTube) aparecerem. A v0.4.3: legenda no ↑/↓, barra sobe até o Assistir, nome da tela pelo painel, menos trabalho durante o vídeo.
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -175,6 +175,10 @@ Um único app Android no Fire Stick faz tudo:
 17. Ambiente "vagalume" também libera `www.youtube.com`, `i.ytimg.com`, `s.ytimg.com` para testar o painel aqui.
 18. **Vídeo novo pelo painel:** a TV vai sozinha até a capa dele (e sai da tela do QR). A fileira confere a rolagem quando a lista muda (a lista com chaves guardava a posição antiga e escondia o novo).
 19. **Imagens da internet:** Coil 3 só abre https com `coil-network-okhttp`, registrado à mão no `newImageLoader` (teste `ImagemDaInternetTest`). Capa que não abre mostra `CapaSemImagem` com o nome.
+20. **Nome na tela:** o dono pediu "Ranulfo TV" no lugar de "vagalume", só no visual. Fica como ajuste no painel (Na TV → Nome na tela), guardado na TV, para o sobrenome não ir para o repositório público. Nome do app no menu da Fire TV, painel e código continuam "Vagalume".
+21. **Legenda:** começa sempre desligada (alguns vídeos ligavam sozinhos); ↑ ou ↓ no player liga/desliga, pelo módulo `captions` da IFrame API.
+22. **Qualidade do YouTube:** o player oficial incorporado escolhe a qualidade sozinho (internet + quadros perdidos); não existe jeito permitido de forçar 1080p. Baixar o vídeo para tocar no nosso player é proibido (regra do projeto). O app reduz o próprio trabalho durante o vídeo para não roubar fôlego do aparelho.
+23. **Recomendações** ("algoritmo"): calculadas na própria TV a partir do que cada perfil assiste, sem pixel de rastreamento nem serviço de fora. Entram na fase 5, junto com o histórico.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

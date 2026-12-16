@@ -309,4 +309,15 @@ class PainelTest {
         assertTrue(Links.entender("") is Link.Invalido)
         assertEquals("Meu filme", Links.tituloDoArquivo("https://exemplo.org/filmes/meu_filme-720p.mp4"))
     }
+
+    @Test fun nomeNaTela() {
+        val k = criarPinEEntrar()
+        assertEquals(401, pedir("PUT", "/api/nome", """{"nome":"Minha TV"}""").codigo)
+        assertEquals(200, pedir("PUT", "/api/nome", """{"nome":"  Minha TV "}""", k).codigo)
+        assertEquals("Minha TV", loja.catalogo.nome)
+        assertEquals("Minha TV", pedir("GET", "/api/tudo", cookie = k).json.getString("nome"))
+        assertEquals(400, pedir("PUT", "/api/nome", """{"nome":"um nome comprido demais para caber"}""", k).codigo)
+        assertEquals(200, pedir("PUT", "/api/nome", """{"nome":""}""", k).codigo)
+        assertEquals(null, loja.catalogo.nome)
+    }
 }

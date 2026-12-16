@@ -8,6 +8,7 @@ import org.json.JSONObject
  * Campos novos sempre com valor padrão, para arquivos antigos continuarem abrindo.
  */
 object Formato {
+    const val MAX_NOME = 20
 
     fun paraJson(c: Catalogo): JSONObject = JSONObject().apply {
         put("formato", 1)
@@ -17,6 +18,7 @@ object Formato {
         put("videos", JSONArray(c.videos.map { videoJson(it) }))
         put("fileiras", JSONArray(c.fileiras.map { JSONObject().put("id", it.id).put("ligada", it.ligada) }))
         put("destaque", c.destaque ?: JSONObject.NULL)
+        put("nome", c.nome ?: JSONObject.NULL)
     }
 
     fun perfilJson(p: Perfil) = JSONObject().put("id", p.id).put("nome", p.nome).put("foto", p.foto).put("ativo", p.ativo)
@@ -39,6 +41,7 @@ object Formato {
         videos = raiz.optJSONArray("videos").objetos().map { lerVideo(it, agora) },
         fileiras = raiz.optJSONArray("fileiras").objetos().map { ConfigFileira(it.getString("id"), it.optBoolean("ligada", true)) },
         destaque = raiz.textoOuNulo("destaque"),
+        nome = raiz.textoOuNulo("nome")?.trim()?.take(Formato.MAX_NOME)?.ifBlank { null },
     )
 
     fun lerPerfil(o: JSONObject) = Perfil(o.getString("id"), o.getString("nome"), o.optString("foto"), o.optBoolean("ativo", true))

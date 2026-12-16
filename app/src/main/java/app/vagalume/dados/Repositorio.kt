@@ -28,9 +28,10 @@ class Repositorio(val loja: Loja, val memoria: Memoria) {
 
     fun progresso(perfil: String, videoId: String) = memoria.progresso(perfil, videoId)
 
-    fun salvarProgresso(perfil: String, videoId: String, posicaoMs: Long, duracaoMs: Long) {
+    /** [avisar] = false durante o vídeo: grava sem redesenhar o app (o Stick é fraco; evita engasgo). */
+    fun salvarProgresso(perfil: String, videoId: String, posicaoMs: Long, duracaoMs: Long, avisar: Boolean = true) {
         memoria.salvarProgresso(perfil, videoId, posicaoMs, duracaoMs)
-        versao++
+        if (avisar) versao++
     }
 
     fun ehFavorito(perfil: String, item: Item) = item.chave in memoria.favoritos(perfil)

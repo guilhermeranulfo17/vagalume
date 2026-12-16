@@ -124,6 +124,7 @@ class Painel(
             "categorias" to Method.DELETE -> json(apagarCategoria(precisa(id)))
             "fileiras" to Method.PUT -> json(salvarFileiras(p.json()))
             "destaque" to Method.PUT -> json(salvarDestaque(p.json()))
+            "nome" to Method.PUT -> json(salvarNome(p.json()))
             "perfis" to Method.POST -> json(criarPerfil(p.json()))
             "perfis" to Method.PUT -> json(editarPerfil(precisa(id), p.json()))
             "perfis" to Method.DELETE -> json(apagarPerfil(precisa(id)))
@@ -446,6 +447,13 @@ class Painel(
     private fun salvarFileiras(o: JSONObject): JSONObject {
         val lista = o.optJSONArray("fileiras").objetos().map { ConfigFileira(it.getString("id"), it.optBoolean("ligada", true)) }
         loja.mudar { c -> c.copy(fileiras = lista) }
+        return JSONObject().put("ok", true)
+    }
+
+    private fun salvarNome(o: JSONObject): JSONObject {
+        val nome = if (o.isNull("nome")) null else o.optString("nome").trim().ifEmpty { null }
+        if (nome != null && nome.length > Formato.MAX_NOME) throw Erro(Response.Status.BAD_REQUEST, "Use até ${Formato.MAX_NOME} letras.")
+        loja.mudar { c -> c.copy(nome = nome) }
         return JSONObject().put("ok", true)
     }
 

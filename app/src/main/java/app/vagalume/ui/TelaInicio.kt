@@ -129,7 +129,7 @@ fun TelaInicio(
                 else -> {}
             }
             Zona.BARRA -> when (t) {
-                Tecla.CIMA -> irParaLinha(linha - 1)
+                Tecla.CIMA -> if (linha > 0) irParaLinha(linha - 1) else { estado.zona = Zona.DESTAQUE; estado.botao = 0 }
                 Tecla.BAIXO -> irParaLinha(linha + 1)
                 Tecla.DIREITA, Tecla.OK -> estado.zona = Zona.CAPAS
                 else -> {}

@@ -847,6 +847,18 @@ function telaInicioTv(main) {
   const d = estado.dados;
   main.append(el("h1", {}, "Na TV"), el("p.dica", {}, "Escolha o destaque e a ordem das fileiras da tela de início."));
 
+  // Nome escrito no logo da TV
+  const nome = el("input.entrada", { value: d.nome || "", maxlength: 20, placeholder: "vagalume" });
+  const salvarNome = el("button.btn.forte", { onclick: async () => {
+    salvarNome.disabled = true;
+    try { await api("PUT", "/api/nome", { nome: nome.value.trim() || null }); await carregarTudo(); avisar("Pronto! O nome já mudou na TV."); }
+    catch (e) { avisar(e.message, true); }
+    salvarNome.disabled = false;
+  } }, icone("check"), "Salvar");
+  main.append(el("h2", {}, "Nome na tela"),
+    el("div.caixa", {}, el("p.dica", { style: "margin:0 0 10px" }, "O que aparece escrito no canto da TV, com o pontinho amarelo. Vazio volta para \"vagalume\"."),
+      nome, el("div.botoes", {}, salvarNome)));
+
   // Destaque
   main.append(el("h2", {}, "Destaque do topo"));
   const chave = d.destaque;

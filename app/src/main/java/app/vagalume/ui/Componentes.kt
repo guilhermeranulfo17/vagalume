@@ -160,7 +160,7 @@ fun Botao(icone: ImageVector, rotulo: String?, selecionado: Boolean, modifier: M
 @Composable
 fun Logo(modifier: Modifier = Modifier, tamanho: Float = 24f) {
     Row(modifier, verticalAlignment = Alignment.Top) {
-        BasicText("vagalume", style = texto(tamanho.sp, FontWeight.Black).copy(letterSpacing = (-0.5).sp))
+        BasicText(LocalNomeApp.current, maxLines = 1, style = texto(tamanho.sp, FontWeight.Black).copy(letterSpacing = (-0.5).sp))
         Box(
             Modifier.padding(start = (tamanho * 0.12f).dp, top = (tamanho * 0.12f).dp)
                 .size((tamanho * 0.32f).dp)
@@ -169,6 +169,9 @@ fun Logo(modifier: Modifier = Modifier, tamanho: Float = 24f) {
         )
     }
 }
+
+/** Nome escrito no logo da TV (o pai escolhe no painel, em "Na TV"). */
+val LocalNomeApp = androidx.compose.runtime.staticCompositionLocalOf { "vagalume" }
 
 /** Foto redonda de um perfil, com anel amarelo. */
 @Composable

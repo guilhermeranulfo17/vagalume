@@ -93,6 +93,8 @@ interface Controle {
     fun irPara(ms: Long)
     fun recomecar()
     fun tentarDeNovo()
+    /** Liga ou desliga a legenda (só no YouTube). */
+    fun legenda(ligar: Boolean) {}
 }
 
 private const val PULO_MS = 10_000L
@@ -113,17 +115,19 @@ fun TelaPlayer(
     var toque by remember { mutableIntStateOf(0) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var selFim by remember { mutableIntStateOf(0) }
+    var legenda by remember { mutableStateOf(false) }
 
-    fun salvar() {
+    fun salvar(avisar: Boolean = true) {
         val dur = estado.duracaoMs
         if (dur <= 0) return
         val pos = if (estado.terminou) dur else estado.posicaoMs
-        repo.salvarProgresso(perfil.id, video.id, pos, dur)
+        repo.salvarProgresso(perfil.id, video.id, pos, dur, avisar)
         if (video.duracaoMin <= 0) repo.aprenderDuracao(video.id, dur)
     }
-    val salvarAtual by rememberUpdatedState(::salvar)
+    val salvarAtual by rememberUpdatedState({ salvar(true) })
+    val salvarQuieto by rememberUpdatedState({ salvar(false) })
 
-    LaunchedEffect(video.id) { while (true) { delay(5_000); salvarAtual() } }
+    LaunchedEffect(video.id) { while (true) { delay(5_000); salvarQuieto() } }
     DisposableEffect(video.id) { onDispose { salvarAtual() } }
     LaunchedEffect(estado.terminou) { if (estado.terminou) { selFim = 0; salvarAtual() } }
     LaunchedEffect(toque, estado.tocando) {
@@ -163,6 +167,11 @@ fun TelaPlayer(
                         Tecla.OK, Tecla.PLAY_PAUSE -> controle?.let { if (estado.tocando) it.pause() else it.play() }
                         Tecla.ESQUERDA, Tecla.VOLTAR_10 -> pular(-PULO_MS)
                         Tecla.DIREITA, Tecla.AVANCAR_10 -> pular(PULO_MS)
+                        Tecla.CIMA, Tecla.BAIXO -> if (video.fonte == Fonte.YOUTUBE) {
+                            legenda = !legenda
+                            controle?.legenda(legenda)
+                            aviso = if (legenda) "Legenda ligada" else "Legenda desligada"
+                        }
                         else -> {}
                     }
                 }
@@ -172,7 +181,7 @@ fun TelaPlayer(
     ) {
         when (video.fonte) {
             Fonte.ARQUIVO -> PlayerArquivo(video.endereco, inicioMs, estado) { controle = it }
-            Fonte.YOUTUBE -> PlayerYoutube(video.endereco, inicioMs, estado) { controle = it }
+            Fonte.YOUTUBE -> PlayerYoutube(video.endereco, inicioMs, estado, { legenda }) { controle = it }
         }
 
         if (estado.carregando && estado.problema == Problema.NENHUM && !estado.terminou) Carregando(Modifier.align(Alignment.Center))
@@ -180,7 +189,7 @@ fun TelaPlayer(
         AnimatedVisibility(
             controlesVisiveis && !estado.terminou && estado.problema == Problema.NENHUM,
             enter = fadeIn(tween(150)), exit = fadeOut(tween(300)),
-        ) { Controles(video.titulo, estado, aviso) }
+        ) { Controles(video.titulo, estado, aviso, if (video.fonte == Fonte.YOUTUBE) legenda else null) }
 
         when (estado.problema) {
             Problema.REDE -> Aviso(Icones.Lua, "Já, já volta…")
@@ -254,7 +263,7 @@ private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoP
 }
 
 @Composable
-private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPronto: (Controle) -> Unit) {
+private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, legendaLigada: () -> Boolean, aoPronto: (Controle) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     AndroidView(
         factory = { ctx ->
@@ -266,9 +275,11 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPr
                 isFocusable = false
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 lifecycle.addObserver(this)
+                val vista = this
                 val opcoes = IFramePlayerOptions.Builder(ctx)
                     .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1).langPref("pt")
                     .build()
+                fun js(codigo: String) { acharWebView(vista)?.evaluateJavascript("try{$codigo}catch(e){}", null) }
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         youTubePlayer.loadVideo(id, inicioMs / 1000f)
@@ -278,15 +289,24 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPr
                             override fun irPara(ms: Long) = youTubePlayer.seekTo(ms / 1000f)
                             override fun recomecar() { youTubePlayer.seekTo(0f); youTubePlayer.play() }
                             override fun tentarDeNovo() { youTubePlayer.loadVideo(id, estado.posicaoMs / 1000f) }
+                            override fun legenda(ligar: Boolean) = js(if (ligar) "player.loadModule('captions')" else "player.unloadModule('captions')")
                         })
                     }
                     override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
                         estado.tocando = state == PlayerConstants.PlayerState.PLAYING
                         estado.carregando = state == PlayerConstants.PlayerState.BUFFERING || state == PlayerConstants.PlayerState.UNSTARTED
-                        if (state == PlayerConstants.PlayerState.PLAYING) estado.problema = Problema.NENHUM
+                        if (state == PlayerConstants.PlayerState.PLAYING) {
+                            estado.problema = Problema.NENHUM
+                            // Alguns vídeos ligam a legenda sozinhos: começa sempre desligada (↑/↓ liga).
+                            if (!legendaLigada()) js("player.unloadModule('captions')")
+                        }
                         if (state == PlayerConstants.PlayerState.ENDED) estado.terminou = true
                     }
-                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) { estado.posicaoMs = (second * 1000).toLong() }
+                    // O YouTube avisa a posição 10 vezes por segundo: só atualiza a tela a cada meio segundo.
+                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                        val ms = (second * 1000).toLong()
+                        if (kotlin.math.abs(ms - estado.posicaoMs) >= 500) estado.posicaoMs = ms
+                    }
                     override fun onVideoDuration(youTubePlayer: YouTubePlayer, duration: Float) { estado.duracaoMs = (duration * 1000).toLong() }
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
                         estado.problema = when (error) {
@@ -302,8 +322,14 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, aoPr
     )
 }
 
+private fun acharWebView(v: android.view.View): android.webkit.WebView? = when (v) {
+    is android.webkit.WebView -> v
+    is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { acharWebView(v.getChildAt(it)) }
+    else -> null
+}
+
 @Composable
-private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?) {
+private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?, legenda: Boolean?) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0xB0000000), Color.Transparent))))
         Box(Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC0000000)))))
@@ -314,7 +340,24 @@ private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?) {
                 Icone(Icones.Play, Cores.TextoEscuro, 42.dp, Modifier.offset(x = 3.dp))
             }
         }
-        if (aviso != null) {
+        // Dica da legenda no canto: ↑ ou ↓ no controle liga e desliga.
+        if (legenda != null) {
+            Row(
+                Modifier.align(Alignment.TopEnd).offset((-48).dp, 32.dp).clip(CircleShape)
+                    .background(if (legenda) Cores.Vagalume else Color(0x66000000)).padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val cor = if (legenda) Cores.TextoEscuro else Cores.Texto
+                Icone(Icones.Play, cor, 12.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                Spacer(Modifier.width(7.dp))
+                BasicText(if (legenda) "Legenda ligada" else "Legenda", style = texto(14.sp, FontWeight.Black, cor))
+            }
+        }
+        if (aviso != null && aviso.length > 3) {
+            Box(Modifier.align(Alignment.Center).clip(CircleShape).background(Color(0xB3000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {
+                BasicText(aviso, style = texto(22.sp, FontWeight.Black))
+            }
+        } else if (aviso != null) {
             Box(
                 Modifier.align(if (aviso.startsWith("+")) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 120.dp)
                     .size(84.dp).clip(CircleShape).background(Color(0x99000000)),
