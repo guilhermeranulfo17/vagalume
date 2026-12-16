@@ -136,7 +136,7 @@ Um único app Android no Fire Stick faz tudo:
 
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
-- Fase 3 (App navegável): **v0.3.0 publicada; aguardando instalação e teste no aparelho do dono**. Secrets da chave de assinatura criados pelo dono (16/12/2026). APK por GitHub Release (arquivo `VERSAO` = 0.3.0; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Vídeos de teste na Release `videos-teste`.
+- Fase 3 (App navegável): **v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026)**, link curto `is.gd/vagalumetv`. Secrets da chave de assinatura criados pelo dono (16/12/2026). APK por GitHub Release (arquivo `VERSAO` = 0.3.0; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
 
