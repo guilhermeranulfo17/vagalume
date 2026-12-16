@@ -46,6 +46,17 @@ class PainelTest {
         override fun playlist(id: String) = Info("Lista $id", "Canal", "https://i.ytimg.com/vi/x/hqdefault.jpg", Status.OK)
     }
 
+    /** Internet Archive de mentira: uma página com um vídeo e outra com três. */
+    private class ArchiveFalso : app.vagalume.painel.InternetArchive() {
+        override fun metadados(id: String): JSONObject? = when (id) {
+            "umfilme" -> JSONObject("""{"metadata":{"title":"Filme Antigo (1940)","licenseurl":"http://creativecommons.org/publicdomain/mark/1.0/"},
+                "files":[{"name":"filme.mp4","format":"h.264","source":"derivative","original":"filme.mpeg","length":"3900"}]}""")
+            "colecao" -> JSONObject("""{"metadata":{"title":"Coleção de Desenhos"},
+                "files":[{"name":"a.mp4","format":"MPEG4","source":"original","length":"300"},{"name":"b.mp4","format":"MPEG4","source":"original"},{"name":"c.mp4","format":"MPEG4","source":"original"}]}""")
+            else -> null
+        }
+    }
+
     @Before fun ligar() {
         pasta = Files.createTempDirectory("painel").toFile()
         val semente = File("src/main/assets/teste/catalogo.json").readText()
@@ -53,7 +64,7 @@ class PainelTest {
         seg = Seguranca(File(pasta, "seguranca.json")) { agora }
         painel = Painel(0, loja, seg, YoutubeFalso(), File(pasta, "imagens"), "9.9.9", { nome ->
             File("src/main/assets/$nome").takeIf { it.isFile }?.inputStream()
-        }, relogio = { agora })
+        }, relogio = { agora }, archive = ArchiveFalso())
         painel.start(5000, false)
         porta = painel.listeningPort
     }
@@ -455,5 +466,30 @@ class PainelTest {
             .put("videos", org.json.JSONArray(listOf(JSONObject().put("titulo", "Bluey | Ônibus").put("endereco", "bbbbbbbbbb1")))).toString()
         assertEquals(200, pedir("POST", "/api/videos/lote", corpo, k).codigo)
         assertEquals("Ônibus", loja.catalogo.videos.first { it.endereco == "bbbbbbbbbb1" }.titulo)
+    }
+
+    @Test fun internetArchive() {
+        val k = criarPinEEntrar()
+        val um = pedir("POST", "/api/link", """{"url":"https://archive.org/details/umfilme"}""", k).json
+        assertEquals("arquivo", um.getString("tipo"))
+        assertEquals("https://archive.org/download/umfilme/filme.mp4", um.getString("url"))
+        assertEquals(65, um.getInt("duracaoMin"))
+        assertTrue(um.getBoolean("licencaLivre"))
+        assertTrue(um.getString("capa").startsWith("https://archive.org/services/img/"))
+        val col = pedir("POST", "/api/link", """{"url":"https://archive.org/details/colecao"}""", k).json
+        assertEquals("colecao", col.getString("tipo"))
+        assertEquals(3, col.getJSONArray("arquivos").length())
+        assertFalse(col.getBoolean("licencaLivre"))
+        assertEquals("erro", pedir("POST", "/api/link", """{"url":"https://archive.org/details/naoexiste"}""", k).json.getString("tipo"))
+        // A coleção vira série com vídeos de arquivo.
+        val arqs = col.getJSONArray("arquivos")
+        val corpo = JSONObject().put("novaSerie", JSONObject().put("titulo", col.getString("titulo"))).put("fonte", "YOUTUBE")
+            .put("videos", org.json.JSONArray((0 until arqs.length()).map { i ->
+                JSONObject().put("titulo", arqs.getJSONObject(i).getString("titulo")).put("endereco", arqs.getJSONObject(i).getString("url")).put("fonte", "ARQUIVO")
+            })).toString()
+        val r = pedir("POST", "/api/videos/lote", corpo, k)
+        assertEquals(r.corpo, 200, r.codigo)
+        assertEquals(3, r.json.getInt("criados"))
+        assertTrue(loja.catalogo.videos.filter { it.endereco.startsWith("https://archive.org/download/colecao/") }.all { it.fonte == app.vagalume.dados.Fonte.ARQUIVO })
     }
 }

@@ -41,6 +41,11 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // O navegador do player do YouTube pede as coisas em português (vídeo dublado começa no português),
+        // mesmo se a Fire TV estiver em inglês.
+        val pt = java.util.Locale.forLanguageTag("pt-BR")
+        java.util.Locale.setDefault(pt)
+        android.os.LocaleList.setDefault(android.os.LocaleList(pt, java.util.Locale.forLanguageTag("pt")))
         if (Build.FINGERPRINT != "robolectric") app.vagalume.sistema.Diagnostico.instalar(this, BuildConfig.VERSION_NAME)
         repositorio = Repositorio.criar(this)
         seguranca = Seguranca(File(noBackupFilesDir, "seguranca.json"))

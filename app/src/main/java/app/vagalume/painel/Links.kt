@@ -12,12 +12,15 @@ sealed interface Link {
     data class VideoYoutube(val id: String, val playlist: String? = null) : Link
     data class PlaylistYoutube(val id: String) : Link
     data class Arquivo(val url: String) : Link
+    /** Página do Internet Archive (archive.org/details/...): a TV procura o vídeo .mp4 dentro dela. */
+    data class InternetArchive(val id: String, val arquivo: String? = null) : Link
     data class Invalido(val motivo: String) : Link
 }
 
 object Links {
     private val ID_VIDEO = Regex("^[A-Za-z0-9_-]{11}$")
     private val ID_LISTA = Regex("^[A-Za-z0-9_-]{10,64}$")
+    private val ID_ARCHIVE = Regex("^[A-Za-z0-9._-]{1,100}$")
     private val EXT_VIDEO = listOf(".mp4", ".m4v", ".webm", ".mkv", ".mov", ".m3u8", ".mpd")
 
     fun entender(bruto: String): Link {
@@ -51,12 +54,19 @@ object Links {
                 else -> Link.Invalido("Esse link do YouTube não é de um vídeo nem de uma playlist.")
             }
         }
+        if (host == "archive.org") {
+            val partes = caminho.trim('/').split('/').map { URLDecoder.decode(it, "UTF-8") }
+            val id = partes.getOrNull(1)?.takeIf { ID_ARCHIVE.matches(it) }
+            if (partes.firstOrNull() in setOf("details", "embed") && id != null) {
+                return Link.InternetArchive(id, partes.drop(2).joinToString("/").ifBlank { null })
+            }
+        }
         if (uri.scheme == "http") return Link.Invalido("A TV só aceita links seguros (que começam com https).")
         if (uri.scheme != "https") return Link.Invalido("Esse link não parece certo.")
         val semQuery = caminho.lowercase()
         if (EXT_VIDEO.any { semQuery.endsWith(it) }) return Link.Arquivo(texto)
         return Link.Arquivo(texto).takeIf { pareceVideo(texto) }
-            ?: Link.Invalido("Esse link não é de vídeo. Use um link do YouTube ou de um arquivo de vídeo (.mp4).")
+            ?: Link.Invalido("Esse link não é de vídeo. Use um link do YouTube, do Internet Archive (archive.org) ou de um arquivo de vídeo (.mp4).")
     }
 
     /** Título bonito a partir do nome do arquivo: "meu_filme-720p.mp4" -> "Meu filme". */
@@ -131,4 +141,67 @@ open class Youtube {
             codigo to (if (codigo == 200) JSONObject(c.inputStream.bufferedReader().use { it.readText() }) else null)
         } finally { c.disconnect() }
     }.getOrDefault(0 to null)
+}
+
+/**
+ * Internet Archive (archive.org): biblioteca sem fins lucrativos com muitos filmes e desenhos em domínio público.
+ * A página tem uma lista pública de arquivos (sem chave, sem conta); a TV escolhe os vídeos .mp4 dela.
+ */
+open class InternetArchive {
+
+    data class Arquivo(val nome: String, val url: String, val titulo: String, val duracaoSeg: Int)
+    data class Pagina(val titulo: String, val capa: String, val licenca: String, val arquivos: List<Arquivo>)
+
+    open fun metadados(id: String): JSONObject? = runCatching {
+        val c = (URL("https://archive.org/metadata/" + URLEncoder.encode(id, "UTF-8")).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000; readTimeout = 15000
+        }
+        try { if (c.responseCode == 200) JSONObject(c.inputStream.bufferedReader().use { it.readText() }) else null } finally { c.disconnect() }
+    }.getOrNull()
+
+    fun pagina(id: String): Pagina? = metadados(id)?.let { ler(id, it) }
+
+    companion object {
+        /** Formatos de vídeo que o Stick toca, do melhor para o pior (tamanho bom para a TV primeiro). */
+        private val FORMATOS = listOf("h.264", "h.264 ia", "mpeg4", "512kb mpeg4", "h.264 hd")
+
+        fun ler(id: String, meta: JSONObject): Pagina? {
+            val m = meta.optJSONObject("metadata") ?: return null
+            val titulo = texto(m.opt("title")).ifBlank { id }
+            val lista = meta.optJSONArray("files") ?: return null
+            val arquivos = (0 until lista.length()).mapNotNull { lista.optJSONObject(it) }
+                .filter { f ->
+                    val nome = f.optString("name").lowercase()
+                    (nome.endsWith(".mp4") || nome.endsWith(".m4v")) && FORMATOS.indexOf(f.optString("format").lowercase()).let { it >= 0 || f.optString("source") == "original" }
+                }
+                // Um vídeo pode vir em vários tamanhos: fica com o melhor formato de cada um.
+                .groupBy { f -> f.optString("original").ifBlank { f.optString("name") }.substringBeforeLast('.') }
+                .map { (_, versoes) -> versoes.minBy { f -> FORMATOS.indexOf(f.optString("format").lowercase()).let { if (it < 0) 99 else it } } }
+                .sortedBy { it.optString("name").lowercase() }
+                .map { f ->
+                    val nome = f.optString("name")
+                    val url = "https://archive.org/download/" + caminho(id) + "/" + nome.split('/').joinToString("/") { caminho(it) }
+                    Arquivo(nome, url, texto(f.opt("title")).ifBlank { Links.tituloDoArquivo(nome) }, segundos(f.optString("length")))
+                }
+            return Pagina(titulo, "https://archive.org/services/img/" + caminho(id), texto(m.opt("licenseurl")), arquivos)
+        }
+
+        private fun caminho(p: String) = URLEncoder.encode(p, "UTF-8").replace("+", "%20")
+
+        private fun texto(v: Any?): String = when (v) {
+            is org.json.JSONArray -> v.optString(0)
+            null, JSONObject.NULL -> ""
+            else -> v.toString()
+        }.trim()
+
+        /** "1234.5" ou "01:02:03" → segundos. */
+        fun segundos(t: String): Int {
+            if (t.isBlank()) return 0
+            if (':' in t) return t.split(':').fold(0.0) { acc, p -> acc * 60 + (p.toDoubleOrNull() ?: 0.0) }.toInt()
+            return t.toDoubleOrNull()?.toInt() ?: 0
+        }
+
+        /** Licença que deixa usar: domínio público ou Creative Commons. */
+        fun licencaLivre(url: String) = url.contains("publicdomain") || url.contains("creativecommons.org")
+    }
 }

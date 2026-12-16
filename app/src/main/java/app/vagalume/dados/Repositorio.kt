@@ -121,6 +121,17 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
         return itens
     }
 
+    @Volatile private var ultimasFileiras: Triple<String, Int, List<Fileira>>? = null
+
+    /** As últimas fileiras montadas para o perfil (mesmo de uma versão anterior), para a tela não esperar. */
+    fun fileirasProntas(perfil: String): List<Fileira>? = ultimasFileiras?.takeIf { it.first == perfil }?.third
+
+    /** Monta as fileiras e guarda. Pode rodar fora da linha principal (só lê). */
+    fun montarFileiras(perfil: String, versao: Int): List<Fileira> {
+        ultimasFileiras?.let { if (it.first == perfil && it.second == versao) return it.third }
+        return fileiras(perfil).also { ultimasFileiras = Triple(perfil, versao, it) }
+    }
+
     /** As fileiras da tela de início, na ordem do painel: no máximo 5, sem fileiras vazias. */
     fun fileiras(perfil: String): List<Fileira> {
         val cat = catalogo
@@ -182,7 +193,8 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
     fun aprenderDuracao(videoId: String, duracaoMs: Long) {
         val min = ((duracaoMs + 30_000) / 60_000).toInt().coerceAtLeast(1)
         if (duracaoMs <= 0 || catalogo.video(videoId)?.duracaoMin == min) return
-        loja.mudar { c -> c.copy(videos = c.videos.map { if (it.id == videoId) it.copy(duracaoMin = min) else it }) }
+        // Grava fora da linha da tela: o arquivo do catálogo inteiro pesa no Stick.
+        gravador.execute { loja.mudar { c -> c.copy(videos = c.videos.map { if (it.id == videoId) it.copy(duracaoMin = min) else it }) } }
     }
 
     /** Próximo episódio a assistir: o primeiro não terminado depois do último visto. */
@@ -203,16 +215,19 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
         // Parecidos com este vídeo primeiro; entre eles, o que o perfil mais gosta. O que já terminou vai para o fim.
         val gostos = gostos(perfil)
         val progressos = memoria.todosProgressos(perfil)
-        val ordenados = outros.sortedByDescending { v ->
+        // A nota de cada vídeo é calculada uma vez só (ordenar pedia a mesma nota muitas vezes).
+        val ordenados = outros.map { v ->
             val mesmo = v.categorias.count { it in atual.categorias } * 3.0
             val gosto = v.categorias.sumOf { gostos["c:$it"] ?: 0.0 } + (v.serieId?.let { gostos["s:$it"] } ?: 0.0)
             val visto = if (progressos[v.id]?.terminou == true) -10.0 else 0.0
-            mesmo + gosto + visto
-        }
+            v to mesmo + gosto + visto
+        }.sortedByDescending { it.second }.map { it.first }
         // Da mesma série, só o próximo episódio (não enche o fim com a série toda).
         val semSerieRepetida = ordenados.filter { it.serieId == null || it.serieId != atual.serieId }
         return (listOfNotNull(proximoDaSerie) + semSerieRepetida).distinctBy { it.id }.take(3)
     }
+
+    private val gravador = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gravar").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
 
     companion object {
         const val MAX_FILEIRAS = 5

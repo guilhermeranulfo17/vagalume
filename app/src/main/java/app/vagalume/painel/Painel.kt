@@ -56,6 +56,7 @@ class Painel(
     private val relogio: () -> Long = System::currentTimeMillis,
     private val diagnostico: (apagar: Boolean) -> JSONObject = { JSONObject() },
     private val tempo: TempoDaTv? = null,
+    private val archive: InternetArchive = InternetArchive(),
 ) : NanoHTTPD(porta) {
 
     class Erro(val status: Response.Status, val mensagem: String) : Exception(mensagem)
@@ -68,6 +69,8 @@ class Painel(
     }
 
     override fun serve(session: IHTTPSession): Response {
+        // O painel trabalha com prioridade baixa: no Stick fraco, o vídeo e a tela da TV vêm primeiro.
+        Thread.currentThread().priority = PRIORIDADE
         val resposta = try {
             if (!origemLocal(session.remoteIpAddress)) throw Erro(Response.Status.FORBIDDEN, "Só funciona no Wi-Fi de casa.")
             if (!hostPermitido(session.headers["host"])) throw Erro(Response.Status.FORBIDDEN, "Abra pelo endereço mostrado na TV.")
@@ -237,9 +240,34 @@ class Painel(
                 else JSONObject().put("tipo", "playlist").put("id", l.id).put("titulo", Nomes.nomeDeSerie(info.titulo).ifBlank { info.titulo })
                     .put("original", info.titulo).put("canal", info.canal).put("capa", info.capa)
             }
+            is Link.InternetArchive -> analisarArchive(l)
             is Link.Arquivo -> sugestao(JSONObject(), Links.tituloDoArquivo(l.url), "").put("tipo", "arquivo").put("url", l.url)
                 .put("jaExiste", existente(l.url)?.titulo ?: JSONObject.NULL)
         }
+    }
+
+    /** Página do Internet Archive: um vídeo vira cadastro normal; vários viram uma coleção (como playlist). */
+    private fun analisarArchive(l: Link.InternetArchive): JSONObject {
+        val p = archive.pagina(l.id)
+            ?: return JSONObject().put("tipo", "erro").put("mensagem", "Não consegui abrir essa página do Internet Archive. Confira o link e a internet da TV.")
+        val videos = p.arquivos.filter { l.arquivo == null || it.nome == l.arquivo }.ifEmpty { p.arquivos }
+        if (videos.isEmpty()) return JSONObject().put("tipo", "erro").put("mensagem", "Essa página do Internet Archive não tem vídeo que a TV consiga tocar (.mp4).")
+        val livre = InternetArchive.licencaLivre(p.licenca)
+        val existe = { url: String -> loja.catalogo.videos.firstOrNull { it.endereco == url }?.titulo }
+        if (videos.size == 1) {
+            val v = videos[0]
+            val nome = if (p.arquivos.size == 1) p.titulo else v.titulo
+            return sugestao(JSONObject(), nome, "").put("tipo", "arquivo").put("url", v.url).put("capa", p.capa)
+                .put("duracaoMin", (v.duracaoSeg + 30) / 60).put("origem", "archive").put("licencaLivre", livre)
+                .put("jaExiste", existe(v.url) ?: JSONObject.NULL)
+        }
+        val serie = Nomes.nomeDeSerie(p.titulo).ifBlank { p.titulo }
+        return JSONObject().put("tipo", "colecao").put("titulo", serie).put("original", p.titulo).put("capa", p.capa)
+            .put("canal", "Internet Archive").put("licencaLivre", livre)
+            .put("arquivos", JSONArray(videos.take(MAX_LOTE).map { v ->
+                JSONObject().put("titulo", Nomes.organizar(v.titulo, "", listOf(serie)).titulo.ifBlank { v.titulo })
+                    .put("url", v.url).put("duracaoMin", (v.duracaoSeg + 30) / 60).put("jaExiste", existe(v.url) != null)
+            }))
     }
 
     /**
@@ -792,6 +820,8 @@ class Painel(
         const val PORTA = 8765
         const val COOKIE = "vagalume"
         const val MAX_TITULO = 120
+        /** Prioridade 4 = "segundo plano" no Android (nice 10). */
+        const val PRIORIDADE = 4
         const val MAX_LOTE = 200
         const val MAX_PERFIS = 4
         const val MAX_CATEGORIAS = 20

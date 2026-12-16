@@ -101,10 +101,18 @@ data class Catalogo(
         return lista
     }
 
-    fun video(id: String) = videos.firstOrNull { it.id == id }
-    fun serie(id: String) = series.firstOrNull { it.id == id }
-    fun episodios(serieId: String) =
-        videos.filter { it.serieId == serieId && it.publicado }.sortedWith(compareBy({ it.episodio ?: Int.MAX_VALUE }, { it.adicionadoEm }))
+    // Índices montados uma vez por catálogo (ele nunca muda; cada mudança cria outro).
+    // Com centenas de vídeos, procurar na lista toda a cada capa pesava no Stick.
+    private val videoPorId by lazy { videos.associateBy { it.id } }
+    private val seriePorId by lazy { series.associateBy { it.id } }
+    private val episodiosPorSerie by lazy {
+        videos.filter { it.serieId != null && it.publicado }.groupBy { it.serieId!! }
+            .mapValues { (_, eps) -> eps.sortedWith(compareBy({ it.episodio ?: Int.MAX_VALUE }, { it.adicionadoEm })) }
+    }
+
+    fun video(id: String) = videoPorId[id]
+    fun serie(id: String) = seriePorId[id]
+    fun episodios(serieId: String): List<Video> = episodiosPorSerie[serieId] ?: emptyList()
 }
 
 /** O que aparece numa capa: um vídeo solto ou uma série inteira. */

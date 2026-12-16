@@ -675,7 +675,7 @@ function telaAdicionar(main) {
     try {
       const r = await api("POST", "/api/link", { url });
       if (r.tipo === "erro") trocar(resultado, el("div.alerta", {}, icone("alerta"), r.mensagem));
-      else if (r.tipo === "playlist") formularioPlaylist(resultado, r, serieFixa);
+      else if (r.tipo === "playlist" || r.tipo === "colecao") formularioPlaylist(resultado, r, serieFixa);
       else formularioVideo(resultado, r, serieFixa);
     } catch (e) { trocar(resultado, el("div.alerta", {}, icone("alerta"), e.message)); ultimo = ""; }
     ler.disabled = false;
@@ -685,8 +685,8 @@ function telaAdicionar(main) {
 
 function formularioVideo(caixa, r, serieFixa) {
   const youtube = r.tipo === "video";
-  let capa = youtube ? r.capa : "";
-  let duracaoMin = 0;
+  let capa = r.capa || "";
+  let duracaoMin = r.duracaoMin || 0;
   let novaSerie = null;
   const capaImg = el("div.img", {}, imagem(capa));
   const titulo = el("input.entrada", { value: r.titulo || "", maxlength: 120, placeholder: "Nome que aparece na TV" });
@@ -750,6 +750,7 @@ function formularioVideo(caixa, r, serieFixa) {
 
   const avisos = [];
   if (youtube && !r.incorporavel) avisos.push(el("div.alerta", {}, icone("alerta"), "O dono desse vídeo não deixa ele tocar fora do YouTube. Na TV ele provavelmente não vai abrir. Procure outra versão do mesmo vídeo."));
+  if (r.origem === "archive" && !r.licencaLivre) avisos.push(el("div.alerta.info", {}, icone("alerta"), "Essa página do Internet Archive não diz que o vídeo é de domínio público. Só coloque se for (ou se você tiver o direito de usar)."));
   if (r.jaExiste) avisos.push(el("div.alerta.info", {}, icone("alerta"), "Esse vídeo já está no app (\"" + r.jaExiste + "\"). Se salvar, vai ficar repetido."));
   if (youtube && r.playlist) avisos.push(el("div.alerta.info", {}, icone("serie"), el("span", {}, "Esse link também tem uma playlist. ",
     el("a", { href: "#", onclick: async (e) => { e.preventDefault(); trocar(caixa, el("div.carregando", {}, el("div.girando"))); try { formularioPlaylist(caixa, await api("POST", "/api/link", { url: "https://www.youtube.com/playlist?list=" + r.playlist }), serieFixa); } catch (er) { avisar(er.message, true); } } }, "Importar a playlist inteira"))));
@@ -791,7 +792,7 @@ function formularioVideo(caixa, r, serieFixa) {
   } }, icone("tv"), "Colocar na TV");
 
   estado.pendente = true;
-  const infoDuracao = el("span.miuda", {}, youtube ? r.canal || "YouTube" : "Arquivo de vídeo");
+  const infoDuracao = el("span.miuda", {}, youtube ? r.canal || "YouTube" : r.origem === "archive" ? "Internet Archive" + (duracaoMin ? " · " + duracaoMin + " min" : "") : "Arquivo de vídeo");
   trocar(caixa, 
     falta("Colocar na TV"),
     el("div.caixa", {},
@@ -904,11 +905,15 @@ async function formularioPlaylist(caixa, r, serieFixa) {
   const barra = el("b");
   const status = el("p.dica", {}, "Abrindo a playlist...");
   trocar(caixa, el("div.caixa", {}, el("div.previa", {}, el("div.img", {}, imagem(r.capa)), el("div.info", {}, el("b", {}, r.titulo || "Playlist"), el("span.miuda", {}, r.canal || "YouTube"))), status, el("div.progresso", {}, barra)));
-  let ids;
-  try { ids = await idsDaPlaylist(r.id); }
-  catch (e) { trocar(caixa, el("div.alerta", {}, icone("alerta"), e.message)); return; }
+  // Coleção do Internet Archive: a TV já mandou a lista de vídeos (.mp4).
+  const colecao = r.tipo === "colecao";
+  let ids = [];
+  if (!colecao) {
+    try { ids = await idsDaPlaylist(r.id); }
+    catch (e) { trocar(caixa, el("div.alerta", {}, icone("alerta"), e.message)); return; }
+  }
 
-  // Busca nome e capa de cada vídeo (4 de cada vez).
+  // Busca nome e capa de cada vídeo.
   const infos = new Array(ids.length);
   let feitos = 0, proximo = 0;
   async function trabalhador() {
@@ -920,10 +925,13 @@ async function formularioPlaylist(caixa, r, serieFixa) {
       barra.style.width = Math.round((feitos / ids.length) * 100) + "%";
     }
   }
-  await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+  // 2 de cada vez: a TV é quem pergunta ao YouTube, e não pode engasgar o vídeo que está passando.
+  await Promise.all([trabalhador(), trabalhador()]);
 
-  const bons = infos.map((x, i) => ({ ...x, id: ids[i] })).filter((x) => x.tipo === "video" && x.incorporavel);
-  const ruins = ids.length - bons.length;
+  const bons = colecao
+    ? r.arquivos.filter((a) => !a.jaExiste).map((a) => ({ id: a.url, titulo: a.titulo, capa: r.capa, duracaoMin: a.duracaoMin, arquivo: true }))
+    : infos.map((x, i) => ({ ...x, id: ids[i] })).filter((x) => x.tipo === "video" && x.incorporavel);
+  const ruins = colecao ? 0 : ids.length - bons.length;
   const titulos = tirarPrefixoComum(bons.map((b) => b.titulo || "Episódio"));
   bons.forEach((b, i) => (b.tituloLimpo = titulos[i]));
   const marcados = new Set(bons.map((b) => b.id));
@@ -949,7 +957,9 @@ async function formularioPlaylist(caixa, r, serieFixa) {
     const escolhidos = bons.filter((b) => marcados.has(b.id));
     const corpo = {
       fonte: "YOUTUBE", categorias: cats.valor(), perfis: perfis.valor(), publicado: true, destaque: destaque.valor(),
-      videos: escolhidos.map((b) => ({ titulo: b.tituloLimpo, endereco: b.id, capa: b.capa })),
+      videos: escolhidos.map((b) => b.arquivo
+        ? { titulo: b.tituloLimpo, endereco: b.id, capa: b.capa, fonte: "ARQUIVO", duracaoMin: b.duracaoMin || 0 }
+        : { titulo: b.tituloLimpo, endereco: b.id, capa: b.capa }),
     };
     if (serieFixa) corpo.serie = serieFixa.id;
     else if (comoSerie.valor()) corpo.novaSerie = { titulo: nomeSerie.value || r.titulo || "Série", capa: escolhidos[0] && escolhidos[0].capa };
@@ -966,6 +976,7 @@ async function formularioPlaylist(caixa, r, serieFixa) {
   trocar(caixa, 
     falta("Colocar na TV"),
     el("div.caixa", {}, el("div.previa", {}, el("div.img", {}, imagem(r.capa)), el("div.info", {}, el("b", {}, r.titulo || "Playlist"), el("span.miuda", {}, bons.length + (bons.length === 1 ? " vídeo encontrado" : " vídeos encontrados"))))),
+    colecao && !r.licencaLivre ? el("div.alerta.info", {}, icone("alerta"), "Essa página do Internet Archive não diz que os vídeos são de domínio público. Só coloque se forem (ou se você tiver o direito de usar).") : null,
     ruins ? el("div.alerta", {}, icone("alerta"), ruins + (ruins === 1 ? " vídeo não pode" : " vídeos não podem") + " tocar fora do YouTube (ou foram apagados). Eles ficam de fora.") : null,
     serieFixa ? null : el("div.caixa", {}, comoSerie), serieFixa ? null : campoNome,
     el("label.campo", {}, el("span", {}, "Categorias"), cats),

@@ -94,6 +94,9 @@ class RepositorioTest {
     @Test fun duracaoDescobertaFicaGuardada() {
         repo.loja.mudar { c -> c.copy(videos = c.videos.map { if (it.id == "spring") it.copy(duracaoMin = 0) else it }) }
         repo.aprenderDuracao("spring", 7 * 60_000L + 40_000)
+        // Grava em segundo plano (fora da linha da tela): espera um pouco.
+        val limite = System.currentTimeMillis() + 3_000
+        while (repo.catalogo.video("spring")!!.duracaoMin == 0 && System.currentTimeMillis() < limite) Thread.sleep(20)
         assertEquals(8, repo.catalogo.video("spring")!!.duracaoMin)
     }
 

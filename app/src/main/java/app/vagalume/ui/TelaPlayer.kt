@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -58,7 +59,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -89,6 +93,16 @@ class EstadoPlayer {
     var carregando by mutableStateOf(true)
     var terminou by mutableStateOf(false)
     var problema by mutableStateOf(Problema.NENHUM)
+    /** Áudios do arquivo (nome do idioma). Só aparece a escolha com mais de um. */
+    var audios by mutableStateOf(emptyList<String>())
+    var audioAtual by mutableIntStateOf(0)
+}
+
+/** Nome do idioma em português ("pt" → "Português"). */
+fun nomeIdioma(codigo: String?, i: Int): String {
+    val c = codigo?.takeIf { it.isNotBlank() && it != "und" } ?: return "Áudio ${i + 1}"
+    val nome = java.util.Locale.forLanguageTag(c).getDisplayLanguage(java.util.Locale.forLanguageTag("pt-BR"))
+    return nome.ifBlank { c }.replaceFirstChar { it.titlecase() }
 }
 
 interface Controle {
@@ -99,6 +113,8 @@ interface Controle {
     fun tentarDeNovo()
     /** Liga ou desliga a legenda (só no YouTube). */
     fun legenda(ligar: Boolean) {}
+    /** Troca o áudio (só arquivo com mais de um idioma). */
+    fun escolherAudio(i: Int) {}
 }
 
 private const val PULO_MS = 10_000L
@@ -116,12 +132,17 @@ fun TelaPlayer(
     val estado = remember(video.id) { EstadoPlayer() }
     var controle by remember(video.id) { mutableStateOf<Controle?>(null) }
     val inicioMs = remember(video.id) { repo.progresso(perfil.id, video.id)?.takeIf { !it.terminou }?.posicaoMs ?: 0L }
-    val sugestoes = remember(video.id) { repo.sugestoes(perfil.id, video) }
+    // Sugestões do fim: calculadas fora da linha da tela, enquanto o vídeo começa.
+    val sugestoes by produceState(emptyList<Video>(), video.id) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { repo.sugestoes(perfil.id, video) }
+    }
     var controlesVisiveis by remember { mutableStateOf(true) }
     var toque by remember { mutableIntStateOf(0) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var selFim by remember { mutableIntStateOf(0) }
     var legenda by remember { mutableStateOf(false) }
+    /** Botão escolhido no menu da pausa (-1 = nenhum: as setas mexem no vídeo). */
+    var opcao by remember(video.id) { mutableIntStateOf(-1) }
 
     fun salvar(avisar: Boolean = true) {
         val dur = estado.duracaoMs
@@ -210,6 +231,28 @@ fun TelaPlayer(
     LaunchedEffect(voltou) { if (voltou > 0 && estado.problema == Problema.REDE) controle?.tentarDeNovo() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controle?.pause(); salvarAtual() }
 
+    // Menu da pausa: legenda (YouTube) e áudio (arquivo com mais de um idioma).
+    val opcoes = buildList {
+        if (video.fonte == Fonte.YOUTUBE) add("legenda")
+        if (estado.audios.size > 1) add("audio")
+    }
+    val pausado = estado.comecou && !estado.tocando && !estado.carregando && !estado.terminou && estado.problema == Problema.NENHUM
+    LaunchedEffect(pausado) { if (!pausado) opcao = -1 }
+    fun acionar(qual: String) {
+        when (qual) {
+            "legenda" -> {
+                legenda = !legenda
+                controle?.legenda(legenda)
+                aviso = if (legenda) "Legenda ligada" else "Legenda desligada"
+            }
+            "audio" -> {
+                val proximo = (estado.audioAtual + 1) % estado.audios.size
+                controle?.escolherAudio(proximo)
+                aviso = "Áudio: " + estado.audios[proximo]
+            }
+        }
+    }
+
     fun pular(delta: Long) {
         val c = controle ?: return
         val dur = estado.duracaoMs
@@ -231,17 +274,26 @@ fun TelaPlayer(
                         if (selFim == 0) { estado.terminou = false; controle?.recomecar() } else aoAbrirOutro(sugestoes[selFim - 1])
                     else -> {}
                 }
+                // Pausado, com um botão do menu escolhido: as setas andam entre os botões.
+                opcao >= 0 && pausado -> {
+                    toque++
+                    when (t) {
+                        Tecla.ESQUERDA -> opcao = (opcao - 1).coerceAtLeast(0)
+                        Tecla.DIREITA -> opcao = (opcao + 1).coerceAtMost(opcoes.lastIndex)
+                        Tecla.CIMA -> opcao = -1
+                        Tecla.OK -> opcoes.getOrNull(opcao)?.let { acionar(it) }
+                        Tecla.PLAY_PAUSE -> { opcao = -1; controle?.play() }
+                        else -> {}
+                    }
+                }
                 else -> {
                     toque++
                     when (t) {
                         Tecla.OK, Tecla.PLAY_PAUSE -> controle?.let { if (estado.tocando) it.pause() else it.play() }
                         Tecla.ESQUERDA, Tecla.VOLTAR_10 -> pular(-PULO_MS)
                         Tecla.DIREITA, Tecla.AVANCAR_10 -> pular(PULO_MS)
-                        Tecla.CIMA, Tecla.BAIXO -> if (video.fonte == Fonte.YOUTUBE) {
-                            legenda = !legenda
-                            controle?.legenda(legenda)
-                            aviso = if (legenda) "Legenda ligada" else "Legenda desligada"
-                        }
+                        // ↑/↓ com o vídeo tocando só mostram os controles (antes trocavam a legenda sem querer).
+                        Tecla.BAIXO -> if (pausado && opcoes.isNotEmpty()) opcao = 0
                         else -> {}
                     }
                 }
@@ -268,7 +320,14 @@ fun TelaPlayer(
         AnimatedVisibility(
             controlesVisiveis && !estado.terminou && estado.problema == Problema.NENHUM,
             enter = fadeIn(tween(150)), exit = fadeOut(tween(300)),
-        ) { Controles(video.titulo, estado, aviso, if (video.fonte == Fonte.YOUTUBE) legenda else null) }
+        ) {
+            Controles(video.titulo, estado, aviso, if (pausado) opcoes.map { q ->
+                when (q) {
+                    "legenda" -> "Legenda: " + if (legenda) "ligada" else "desligada"
+                    else -> "Áudio: " + estado.audios.getOrElse(estado.audioAtual) { "" }
+                }
+            } else emptyList(), opcao)
+        }
 
         when (estado.problema) {
             Problema.REDE -> Aviso(Icones.Lua, "Já, já volta…")
@@ -326,6 +385,8 @@ private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoP
     val context = LocalContext.current
     val player = remember(url) {
         ExoPlayer.Builder(context).build().apply {
+            // Arquivo com vários áudios: começa no português.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguages("pt", "pt-BR", "pt-PT").build()
             setMediaItem(MediaItem.fromUri(url), inicioMs)
             prepare()
             playWhenReady = true
@@ -339,6 +400,11 @@ private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoP
                 if (s == Player.STATE_ENDED) estado.terminou = true
             }
             override fun onIsPlayingChanged(tocando: Boolean) { estado.tocando = tocando; if (tocando) estado.comecou = true }
+            override fun onTracksChanged(tracks: Tracks) {
+                val grupos = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                estado.audios = grupos.mapIndexed { i, g -> nomeIdioma(g.getTrackFormat(0).language, i) }
+                estado.audioAtual = grupos.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 estado.problema = when (error.errorCode) {
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -356,6 +422,11 @@ private fun PlayerArquivo(url: String, inicioMs: Long, estado: EstadoPlayer, aoP
             override fun irPara(ms: Long) = player.seekTo(ms)
             override fun recomecar() { player.seekTo(0); player.play() }
             override fun tentarDeNovo() { player.prepare(); player.play() }
+            override fun escolherAudio(i: Int) {
+                val g = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.getOrNull(i) ?: return
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
+            }
         })
         onDispose { player.removeListener(ouvinte); player.release() }
     }
@@ -395,9 +466,11 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, lege
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 lifecycle.addObserver(this)
                 val vista = this
-                val opcoes = IFramePlayerOptions.Builder(ctx)
-                    .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1).langPref("pt")
-                    .build()
+                val opcoes = comIdiomaPortugues(
+                    IFramePlayerOptions.Builder(ctx)
+                        .controls(0).rel(0).ivLoadPolicy(3).ccLoadPolicy(0).fullscreen(0).autoplay(1).langPref("pt")
+                        .build(),
+                )
                 fun js(codigo: String) { acharWebView(vista)?.evaluateJavascript("try{$codigo}catch(e){}", null) }
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
@@ -442,6 +515,19 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, lege
     )
 }
 
+/**
+ * Diz ao YouTube que a TV é em português (`hl`, parâmetro oficial do player). Com o navegador da TV também
+ * em português (`VagalumeApp`), vídeo com dublagem em português começa nela. A biblioteca não tem
+ * esse ajuste, então ele vai direto na lista de parâmetros; se um dia mudar, o vídeo toca igual.
+ */
+fun comIdiomaPortugues(o: IFramePlayerOptions): IFramePlayerOptions {
+    runCatching {
+        val campo = IFramePlayerOptions::class.java.getDeclaredField("playerOptions").apply { isAccessible = true }
+        (campo.get(o) as org.json.JSONObject).put("hl", "pt-BR")
+    }
+    return o
+}
+
 private fun acharWebView(v: android.view.View): android.webkit.WebView? = when (v) {
     is android.webkit.WebView -> v
     is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { acharWebView(v.getChildAt(it)) }
@@ -449,7 +535,7 @@ private fun acharWebView(v: android.view.View): android.webkit.WebView? = when (
 }
 
 @Composable
-private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?, legenda: Boolean?) {
+internal fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?, opcoes: List<String>, opcao: Int) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0xB0000000), Color.Transparent))))
         Box(Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC0000000)))))
@@ -460,17 +546,28 @@ private fun Controles(titulo: String, estado: EstadoPlayer, aviso: String?, lege
                 Icone(Icones.Play, Cores.TextoEscuro, 42.dp, Modifier.offset(x = 3.dp))
             }
         }
-        // Dica da legenda no canto: ↑ ou ↓ no controle liga e desliga.
-        if (legenda != null) {
-            Row(
-                Modifier.align(Alignment.TopEnd).offset((-48).dp, 32.dp).clip(CircleShape)
-                    .background(if (legenda) Cores.Vagalume else Color(0x66000000)).padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val cor = if (legenda) Cores.TextoEscuro else Cores.Texto
-                Icone(Icones.Play, cor, 12.dp, Modifier.graphicsLayer { rotationZ = -90f })
-                Spacer(Modifier.width(7.dp))
-                BasicText(if (legenda) "Legenda ligada" else "Legenda", style = texto(14.sp, FontWeight.Black, cor))
+        // Pausado: botões de legenda e áudio embaixo do ▶ (↓ chega neles, OK troca).
+        if (opcoes.isNotEmpty()) {
+            Column(Modifier.align(Alignment.Center).offset(y = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    opcoes.forEachIndexed { i, rotulo ->
+                        val sel = i == opcao
+                        Box(
+                            Modifier.brilho(sel, CircleShape).clip(CircleShape)
+                                .background(if (sel) Cores.Vagalume else Color(0x99000000))
+                                .then(if (sel) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        ) { BasicText(rotulo, style = texto(16.sp, FontWeight.Black, if (sel) Cores.TextoEscuro else Cores.Texto)) }
+                    }
+                }
+                if (opcao < 0) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icone(Icones.Play, Cores.TextoSuave, 11.dp, Modifier.graphicsLayer { rotationZ = 90f })
+                        Spacer(Modifier.width(6.dp))
+                        BasicText("para escolher", style = texto(13.sp, FontWeight.Bold, Cores.TextoSuave))
+                    }
+                }
             }
         }
         if (aviso != null && aviso.length > 3) {

@@ -1,5 +1,6 @@
-Nomes organizados e fileira de Filmes.
+Menos travamento, legenda na pausa e Internet Archive.
 
-- Ao colar um link, o nome já vem limpo: sai "episódio completo", "desenho animado", nome do canal, emoji, tudo maiúsculo.
-- Se for episódio, a série e o número já vêm escolhidos. Se for filme, vai sozinho para a fileira Filmes (com ícone de claquete).
-- Vídeos → Arrumar nomes: organiza o que já está na TV. Você vê o antes e o depois e desmarca o que não quiser.
+- A TV trava bem menos com muitos vídeos: a tela inicial é montada por trás, e o painel no celular tem prioridade menor que o vídeo.
+- Legenda saiu do ↑/↓. Agora é na pausa: ↓ chega nos botões, OK troca. Em arquivo com vários áudios, dá para trocar o áudio também.
+- O YouTube recebe o pedido de áudio em português: vídeo com dublagem em português começa nela.
+- Aceita link do Internet Archive (archive.org): um vídeo ou uma coleção inteira (vira série).

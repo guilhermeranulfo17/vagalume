@@ -21,6 +21,7 @@ import app.vagalume.ui.InfoPainel
 import app.vagalume.ui.TelaPainel
 import androidx.compose.ui.test.onNodeWithText
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import androidx.compose.foundation.background
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -304,5 +305,15 @@ class TelasTest {
         esperar(500)
         regra.onNodeWithText("vagalume.local:8765").assertExists()
         foto("24-painel-endereco-fixo")
+    }
+
+    /** Pausado: legenda e áudio ficam em botões embaixo do ▶ (↑/↓ não trocam mais a legenda sem querer). */
+    @Test fun pausaComLegendaEAudio() {
+        prepararImagens()
+        val estado = app.vagalume.ui.EstadoPlayer().apply { comecou = true; tocando = false; carregando = false; duracaoMs = 600_000; posicaoMs = 200_000 }
+        regra.setContent { TelaDeTV { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF1B2440))) { app.vagalume.ui.Controles("Wing It!", estado, null, listOf("Legenda: desligada", "Áudio: Português"), 1) } } }
+        esperar(500)
+        regra.onNodeWithText("Áudio: Português").assertExists()
+        foto("25-pausa-legenda-audio")
     }
 }

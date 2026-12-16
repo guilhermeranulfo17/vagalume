@@ -54,7 +54,9 @@ import app.vagalume.dados.ItemVideo
 import app.vagalume.dados.Perfil
 import app.vagalume.dados.Repositorio
 import app.vagalume.dados.TipoFileira
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 enum class Zona { BARRA, DESTAQUE, CAPAS }
 
@@ -98,7 +100,12 @@ fun TelaInicio(
     restanteSeg: Int? = null,
 ) {
     val versao = repo.versao
-    val fileiras = remember(versao, perfil.id) { repo.fileiras(perfil.id) }
+    // Montar as fileiras olha o catálogo todo: é feito fora da linha que desenha a tela.
+    // Enquanto isso, a tela continua com as últimas (some o engasgo ao voltar do vídeo ou ao chegar vídeo novo).
+    var fileiras by remember(perfil.id) { mutableStateOf(repo.fileirasProntas(perfil.id) ?: repo.montarFileiras(perfil.id, versao)) }
+    LaunchedEffect(versao, perfil.id) {
+        fileiras = withContext(Dispatchers.Default) { repo.montarFileiras(perfil.id, versao) }
+    }
     val destaque = remember(versao, perfil.id) { repo.destaque(perfil.id) }
     if (fileiras.isEmpty()) { aoVazio(); return }
 
