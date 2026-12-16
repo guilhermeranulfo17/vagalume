@@ -121,6 +121,7 @@ Um único app Android no Fire Stick faz tudo:
 3. **App navegável na TV** — início, perfis e player com vídeos de teste, instalado no Fire Stick. Para e espera.
 4. **Painel** — cadastrar um vídeo pelo celular e ele aparecer na TV. Para e espera.
 5. **Controle dos pais** — limite, horário, PIN, histórico. Para e espera.
+5b. **Hora de brincar** — vídeos do pai, pausa com pote de vagalumes, coleção (decisões 40–41). Para e espera.
 6. **Acabamento** — fala dos títulos, quedas de internet, desempenho, ícone.
 
 ## Critérios de pronto
@@ -196,6 +197,8 @@ Um único app Android no Fire Stick faz tudo:
 37. **Tela calma** (`ui/TelaDescanso.kt`): lua, estrelas paradas, "Acabou o tempo de hoje / Amanhã tem mais!", fala a frase. Substitui Início e Série quando bloqueado; no player aparece por cima com o vídeo pausado. A seleção de perfis continua livre.
 38. **Recomendações** ("Você vai gostar", `Repositorio.paraVoce`): pontos por categoria e série do que o perfil assistiu nos últimos 14 dias (recente pesa mais: 0,85 por dia) e dos favoritos; sem repetir o que já começou ou terminou; entra logo abaixo do "Continuar" na ordem do pai. O fim do vídeo usa os mesmos gostos.
 39. **Depois de atualizar:** o instalador fecha o app e o painel sai do ar. `sistema/AoAtualizar.kt` (MY_PACKAGE_REPLACED) abre o app de novo sozinho; no Android 9 o sistema permite. Vale a partir da 0.5.1.
+40. **Hora de brincar** (ideia do dono, 16/12/2026; começa depois do ok da fase 5): no **fim de um desenho** (nunca no meio), se a criança assistiu tempo seguido (padrão 30 min de TV → 15 min de brincar, ajustável no painel), a TV toca um vídeo do pai (sorteado, sem repetir o último), mostra a atividade e um **pote que se enche de vagalumes** até acabar a pausa (sem números: ela não lê). TV bloqueada durante a pausa (só ☰ + PIN libera). No fim, som alegre e vídeo opcional "pode voltar". Cada pausa cumprida vira um vagalume na coleção da criança (prêmio por brincar, não por assistir).
+41. **Vídeos do pai (escolha A):** enviados pelo painel e guardados **só na TV** (nunca no repositório nem na internet; podem ter o nome real da criança). Até 1 min cada e cerca de 10 vídeos (o Stick tem ~1,4 GB livres). O backup não leva esses vídeos (arquivo grande demais); avisar no painel.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.
