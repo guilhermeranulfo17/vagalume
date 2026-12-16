@@ -138,7 +138,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
 - Fase 4 (Painel): **aprovada** (o dono liberou a fase 5 com "Pode começar", 16/12/2026). Histórico: a v0.4.1 corrige vídeo novo escondido fora da tela; v0.4.2 capas do YouTube; v0.4.3 legenda no ↑/↓ e nome na tela; v0.4.4 assinatura no Android 9 (quem tem até a 0.4.3 atualiza uma vez pelo Downloader); v0.4.5 e v0.4.6 rodadas noturnas (desempenho, visual, fala dos títulos, internet caída, Voltar seguro, diagnóstico).
-- Fase 5 (Controle dos pais): **v0.5.0 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
+- Fase 5 (Controle dos pais): **v0.5.1 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -195,6 +195,7 @@ Um único app Android no Fire Stick faz tudo:
 36. **Mais tempo:** soma minutos ao limite do dia **e** libera fora do horário pelo mesmo tempo (`Uso.darMais`). Pelo painel (`POST /api/tempo/{perfil}`, 5–240 min) ou na TV: ☰ na tela calma → teclado de PIN na tela (mesmo PIN do painel, `Seguranca.conferir`, sem abrir sessão de celular, erros contam para o bloqueio) → +15/+30/+60.
 37. **Tela calma** (`ui/TelaDescanso.kt`): lua, estrelas paradas, "Acabou o tempo de hoje / Amanhã tem mais!", fala a frase. Substitui Início e Série quando bloqueado; no player aparece por cima com o vídeo pausado. A seleção de perfis continua livre.
 38. **Recomendações** ("Você vai gostar", `Repositorio.paraVoce`): pontos por categoria e série do que o perfil assistiu nos últimos 14 dias (recente pesa mais: 0,85 por dia) e dos favoritos; sem repetir o que já começou ou terminou; entra logo abaixo do "Continuar" na ordem do pai. O fim do vídeo usa os mesmos gostos.
+39. **Depois de atualizar:** o instalador fecha o app e o painel sai do ar. `sistema/AoAtualizar.kt` (MY_PACKAGE_REPLACED) abre o app de novo sozinho; no Android 9 o sistema permite. Vale a partir da 0.5.1.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

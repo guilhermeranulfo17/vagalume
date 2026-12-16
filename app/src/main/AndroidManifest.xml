@@ -32,6 +32,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Atualizou: abre o app de novo sozinho (o painel volta a responder no celular). -->
+        <receiver
+            android:name=".sistema.AoAtualizar"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Entrega o arquivo da atualização para o instalador do sistema. -->
         <provider
             android:name="androidx.core.content.FileProvider"

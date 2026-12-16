@@ -1,4 +1,6 @@
-Fase 5: controle dos pais.
+Depois de atualizar, o Vagalume abre sozinho na TV (antes o painel do celular ficava fora do ar até alguém abrir o app).
+
+Da 0.5.0 — Fase 5: controle dos pais.
 
 - Tempo por dia em cada perfil (começa em 1 hora). Só conta com vídeo tocando; desligar a TV não zera.
 - Faltando 5 minutos: uma lua no alto da tela e a voz "faltam cinco minutinhos".

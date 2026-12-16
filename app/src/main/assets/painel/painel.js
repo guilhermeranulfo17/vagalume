@@ -1210,7 +1210,7 @@ async function pintarAtualizacao(caixa) {
           const e = await api("GET", "/api/atualizacao").catch(() => null);
           if (!e) return;
           if (e.erro) { clearInterval(t); avisar(e.erro, true); pintarAtualizacao(caixa); }
-          else if (!e.baixando) { clearInterval(t); trocar(caixa, el("div.alerta.info", {}, icone("tv"), "Olhe a TV: aparece a tela de instalação. Use o controle para apertar \"Instalar\".")); }
+          else if (!e.baixando) { clearInterval(t); trocar(caixa, el("div.alerta.info", {}, icone("tv"), "Olhe a TV: aparece a tela de instalação. Use o controle para apertar \"Instalar\". Depois o Vagalume abre sozinho (se não abrir, aperte \"Abrir\") e você recarrega esta página.")); }
           else caixa.querySelector(".progresso b") && (caixa.querySelector(".progresso b").style.width = e.progresso + "%");
         }, 1000);
         caixa.append(el("div.progresso", {}, el("b")));
