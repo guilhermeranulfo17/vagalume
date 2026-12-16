@@ -180,6 +180,8 @@ Um único app Android no Fire Stick faz tudo:
 22. **Qualidade do YouTube:** o player oficial incorporado escolhe a qualidade sozinho (internet + quadros perdidos); não existe jeito permitido de forçar 1080p. Baixar o vídeo para tocar no nosso player é proibido (regra do projeto). O app reduz o próprio trabalho durante o vídeo para não roubar fôlego do aparelho.
 23. **Recomendações** ("algoritmo"): calculadas na própria TV a partir do que cada perfil assiste, sem pixel de rastreamento nem serviço de fora. Entram na fase 5, junto com o histórico.
 24. **Assinatura no Android 9:** `getPackageArchiveInfo` só lê certificados com `GET_SIGNATURES` (conferido no código do Android 9); usar `GET_SIGNATURES or GET_SIGNING_CERTIFICATES` e ler `signingInfo ?: signatures` (`Atualizador.FLAGS_ASSINATURA`).
+25. **Voz ("Alexa, abrir Vagalume"):** o nome do app no aparelho continua "Vagalume" (o dono achou melhor de falar). Com app instalado por fora da loja, a Alexa às vezes não abre; não há como o app garantir. Plano B: deixar o ícone na primeira posição da tela inicial.
+26. **Fileiras na tela inicial da Fire TV** (como as que aparecem embaixo do Prime Video): as de cada app são só para apps da loja da Amazon. A fileira "Recomendado pelos seus apps" talvez aceite o Vagalume (não confirmado para app instalado por fora, e no Fire OS 7 pode nem aparecer). Fica como experimento na fase 6, sem promessa; dentro do app as fileiras já existem.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.
