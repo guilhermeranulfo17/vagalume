@@ -55,6 +55,11 @@ object Icones {
     )
     val DeNovo = criar("de-novo", Traco("M4.5 12a7.5 7.5 0 1 0 2.2-5.3", true), Traco("M4 3.5v4.5h4.5", true))
     val Lua = criar("lua", Traco("M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"))
+    val SemInternet = criar(
+        "sem-internet",
+        Traco("M2.5 8.8a14 14 0 0 1 19 0", true), Traco("M5.8 12.3a9.2 9.2 0 0 1 12.4 0", true),
+        Traco("M9.2 15.7a4.4 4.4 0 0 1 5.6 0", true), Traco("M12 19.3h.01", true), Traco("M3.5 3.5l17 17", true),
+    )
     val Musica = criar("musica", Traco("M9 18V5l11-2v13", true), Traco("M6 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"), Traco("M17 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"))
 
     // Ícones para as categorias do pai (os mesmos desenhos aparecem no painel do celular).

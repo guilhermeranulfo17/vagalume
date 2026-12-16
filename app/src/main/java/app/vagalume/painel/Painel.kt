@@ -48,6 +48,7 @@ class Painel(
     private val abrirRecurso: (String) -> InputStream?,
     private val atualizacoes: Atualizacoes? = null,
     private val relogio: () -> Long = System::currentTimeMillis,
+    private val diagnostico: (apagar: Boolean) -> JSONObject = { JSONObject() },
 ) : NanoHTTPD(porta) {
 
     class Erro(val status: Response.Status, val mensagem: String) : Exception(mensagem)
@@ -125,6 +126,7 @@ class Painel(
             "fileiras" to Method.PUT -> json(salvarFileiras(p.json()))
             "destaque" to Method.PUT -> json(salvarDestaque(p.json()))
             "nome" to Method.PUT -> json(salvarNome(p.json()))
+            "ajustes" to Method.PUT -> json(salvarAjustes(p.json()))
             "perfis" to Method.POST -> json(criarPerfil(p.json()))
             "perfis" to Method.PUT -> json(editarPerfil(precisa(id), p.json()))
             "perfis" to Method.DELETE -> json(apagarPerfil(precisa(id)))
@@ -133,6 +135,8 @@ class Painel(
             "backup" to Method.POST -> json(restaurar(p.corpo))
             "testes" to Method.POST -> json(apagarTestes())
             "pin" to Method.PUT -> trocarPin(p)
+            "diagnostico" to Method.GET -> json(diagnostico(false))
+            "diagnostico" to Method.DELETE -> json(diagnostico(true))
             "atualizacao" to Method.GET -> json(atualizacoes?.estado() ?: JSONObject().put("atual", versaoApp))
             "atualizacao" to Method.POST -> json(instalarAtualizacao(id))
             else -> throw Erro(Response.Status.NOT_FOUND, "Não encontrado.")
@@ -447,6 +451,11 @@ class Painel(
     private fun salvarFileiras(o: JSONObject): JSONObject {
         val lista = o.optJSONArray("fileiras").objetos().map { ConfigFileira(it.getString("id"), it.optBoolean("ligada", true)) }
         loja.mudar { c -> c.copy(fileiras = lista) }
+        return JSONObject().put("ok", true)
+    }
+
+    private fun salvarAjustes(o: JSONObject): JSONObject {
+        if (o.has("falar")) loja.mudar { c -> c.copy(falar = o.optBoolean("falar", true)) }
         return JSONObject().put("ok", true)
     }
 

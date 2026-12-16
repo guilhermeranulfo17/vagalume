@@ -859,6 +859,14 @@ function telaInicioTv(main) {
     el("div.caixa", {}, el("p.dica", { style: "margin:0 0 10px" }, "O que aparece escrito no canto da TV, com o pontinho amarelo. Vazio volta para \"vagalume\"."),
       nome, el("div.botoes", {}, salvarNome)));
 
+  // Voz
+  const voz = interruptor("Falar o nome das capas", "A TV diz o nome do vídeo quando a criança para numa capa. Ajuda quem ainda não lê.", d.falar !== false);
+  voz.querySelector("input").addEventListener("change", async (e) => {
+    try { await api("PUT", "/api/ajustes", { falar: e.target.checked }); await carregarTudo(); avisar(e.target.checked ? "A TV vai falar os nomes." : "A TV ficou em silêncio."); }
+    catch (er) { avisar(er.message, true); e.target.checked = !e.target.checked; }
+  });
+  main.append(el("h2", {}, "Voz"), el("div.caixa", {}, voz));
+
   // Destaque
   main.append(el("h2", {}, "Destaque do topo"));
   const chave = d.destaque;
@@ -1023,6 +1031,11 @@ function telaMais(main) {
 
   if (d.temTeste) main.append(el("h2", {}, "Vídeos de exemplo"), el("div.caixa", {}, el("p.dica", {}, "Os curtas da Blender que vieram com o app."), el("button.btn.perigo.largo", { onclick: apagarExemplos }, "Apagar exemplos")));
 
+  // Diagnóstico (para mandar a quem conserta, se algo der errado na TV)
+  const caixaDiag = el("div.caixa", {}, el("div.carregando", { style: "padding:10px" }, el("div.girando")));
+  main.append(el("h2", {}, "Diagnóstico"), caixaDiag);
+  pintarDiagnostico(caixaDiag);
+
   // Segurança
   main.append(el("h2", {}, "Segurança"),
     el("div.caixa", {},
@@ -1032,6 +1045,32 @@ function telaMais(main) {
       el("p.miuda", { style: "margin:12px 0 0" }, "Este celular fica lembrado por 30 dias. O painel só funciona no Wi-Fi de casa, com o Vagalume aberto na TV.")));
 
   main.append(el("p.miuda", { style: "text-align:center;margin-top:28px" }, "Vagalume " + d.versao + " · sem anúncios, sem rastreadores · tudo fica na sua TV"));
+}
+
+async function pintarDiagnostico(caixa) {
+  let d;
+  try { d = await api("GET", "/api/diagnostico"); } catch (e) { trocar(caixa, el("p.dica", {}, e.message)); return; }
+  const linha = (rotulo, valor) => el("div.diag", {}, el("span", {}, rotulo), el("b", {}, valor));
+  const partes = [
+    linha("Aparelho", d.aparelho || "—"),
+    linha("Android", d.android || "—"),
+    linha("Versão do app", d.versao || "—"),
+    linha("Memória livre", d.memoriaLivreMb != null ? d.memoriaLivreMb + " de " + d.memoriaTotalMb + " MB" : "—"),
+    linha("Espaço livre", d.espacoLivreMb != null ? d.espacoLivreMb + " MB" : "—"),
+    linha("Internet da TV", d.internet == null ? "—" : d.internet ? "ok" : "sem internet"),
+  ];
+  if (d.ultimoErro) {
+    const texto = el("textarea.entrada.erro", { readonly: true, rows: 6 });
+    texto.value = d.ultimoErro;
+    texto.addEventListener("focus", () => texto.select());
+    partes.push(
+      el("p.dica", { style: "margin:14px 0 6px" }, "O app teve um problema e abriu de novo sozinho. Toque no texto, copie e mande para quem cuida do app."),
+      texto,
+      el("div.botoes", {}, el("button.btn.pequeno", { onclick: async () => { await api("DELETE", "/api/diagnostico"); pintarDiagnostico(caixa); } }, "Limpar")));
+  } else {
+    partes.push(el("p.miuda", { style: "margin:12px 0 0" }, "Nenhum erro anotado. Tudo certo."));
+  }
+  trocar(caixa, ...partes);
 }
 
 async function pintarAtualizacao(caixa) {

@@ -29,6 +29,8 @@ import app.vagalume.dados.Perfil
 @Composable
 fun TelaPerfis(perfis: List<Perfil>, inicial: Int = 0, aoEscolher: (Perfil) -> Unit) {
     var sel by remember { mutableIntStateOf(inicial.coerceIn(0, (perfis.size - 1).coerceAtLeast(0))) }
+    FalarAoParar(perfis.getOrNull(sel)?.nome)
+
     Box(
         Modifier.fillMaxSize().background(FundoNoite).controleRemoto { t ->
             when (t) {

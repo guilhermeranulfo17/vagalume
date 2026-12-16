@@ -1,15 +1,10 @@
-Rodada de acabamento: menos travamento e visual mais caprichado.
+À prova de criança: voz, Voltar seguro, internet e pausa.
 
-Mais leve no Fire Stick
-- O app agora vem com um "roteiro de compilação": o Fire Stick deixa pronto o código das telas quando está parado (de madrugada, por exemplo). A navegação fica mais lisa depois disso.
-- Trocar de fileira não anima mais duas fileiras juntas; as capas apagadas não ganham uma camada extra por cima.
-- As imagens que vêm a seguir (capas vizinhas, fileira de cima e de baixo) são buscadas antes. Ao andar com o controle elas já estão prontas.
-- Mais memória para guardar capas: voltar para uma tela não recarrega as imagens.
+- A TV fala o nome do vídeo quando a criança para numa capa (voz do próprio aparelho, em português). Liga e desliga no painel: Na TV → Voz.
+- Voltar no meio das fileiras sobe para o topo. Só sai do app quem já está no topo: a criança não fecha sem querer.
+- Pausa no YouTube: a capa cobre a tela, escondendo as miniaturas de outros vídeos que o YouTube mostra na pausa.
+- Internet caiu: aviso calmo no canto ("Sem internet"). Voltou: capas e vídeo tentam de novo sozinhos, na hora.
+- Estrelinha amarela nas capas que chegaram nos últimos 3 dias (dá para entender sem ler).
+- Se o app quebrar, abre de novo sozinho e anota o erro. O painel mostra em Mais → Diagnóstico.
 
-Visual
-- A imagem grande do topo e o fundo das séries usam a versão em alta do YouTube (até 1280 pixels), não a pequena.
-- Série: mostra "Episódio X de N", o nome do episódio escolhido e o selo "Próximo".
-- Destaque de série mostra "Próximo: episódio X" quando a criança já começou.
-- Antes do vídeo começar aparece a capa escurecida, e não uma tela preta.
-
-Da 0.4.4: a atualização pelo painel funciona no Android 9.
+Da 0.4.5: menos travamento, imagens em alta, série com "Próximo".

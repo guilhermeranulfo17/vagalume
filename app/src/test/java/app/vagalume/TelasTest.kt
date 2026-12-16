@@ -12,6 +12,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.Dispatchers
 import app.vagalume.ui.AppVagalume
+import app.vagalume.sistema.Conexao
 import app.vagalume.ui.Tela
 import app.vagalume.ui.TelaFim
 import app.vagalume.ui.Aviso
@@ -152,5 +153,67 @@ class TelasTest {
         regra.onNodeWithText("Próximo").assertExists()
         regra.onNodeWithText("Episódio ${eps[1].episodio} · 2 de ${eps.size}").assertExists()
         foto("15-serie-proximo")
+    }
+
+    // ---------------------------------------------------------------- noite 2
+
+    private class FalaFalsa : app.vagalume.sistema.Falador {
+        val ditos = mutableListOf<String>()
+        override fun falar(texto: String) { ditos += texto }
+        override fun parar() {}
+    }
+
+    private fun voltarNoControle() { regra.runOnUiThread { regra.activity.onBackPressedDispatcher.onBackPressed() }; esperar(600) }
+
+    /** Criança no meio das fileiras aperta Voltar: sobe para o topo; só sai do app quem já está no topo. */
+    @Test fun voltarSobeAntesDeSair() {
+        val app = prepararImagens()
+        var saiu = 0
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = { saiu++ }, telaInicial = Tela.Inicio) } }
+        esperar(1_500)
+        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionRight.keyCode)
+        voltarNoControle()
+        assertTrue("não podia ter saído", saiu == 0)
+        foto("17-voltar-subiu")
+        voltarNoControle()
+        assertTrue("no topo, Voltar sai", saiu == 1)
+    }
+
+    /** A TV fala o nome da capa em que a criança parou; desligado no painel, fica calada. */
+    @Test fun falaONomeDaCapa() {
+        val app = prepararImagens()
+        val fala = FalaFalsa()
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio, falador = fala) } }
+        esperar(1_500)
+        val destaque = app.repositorio.destaque(app.repositorio.perfisAtivos.first().id)!!.titulo
+        assertTrue(fala.ditos.toString(), fala.ditos.lastOrNull() == destaque)
+        teclas(Key.DirectionDown.keyCode, Key.DirectionRight.keyCode)
+        val fileira = app.repositorio.fileiras(app.repositorio.perfisAtivos.first().id).first()
+        assertTrue(fala.ditos.toString(), fala.ditos.last() == fileira.itens[1].titulo)
+        // Andar rápido não vira falatório: só fala onde parou.
+        val antes = fala.ditos.size
+        regra.onRoot().performKeyInput { repeat(3) { pressKey(Key.DirectionRight) } }
+        esperar(1_200)
+        assertTrue(fala.ditos.toString(), fala.ditos.size == antes + 1)
+        // Pai desligou no painel.
+        app.repositorio.loja.mudar { it.copy(falar = false) }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val calado = fala.ditos.size
+        teclas(Key.DirectionLeft.keyCode)
+        assertTrue(fala.ditos.toString(), fala.ditos.size == calado)
+    }
+
+    /** Internet caiu: aviso calmo no canto; voltou: some sozinho. */
+    @Test fun semInternetNoInicio() {
+        val app = prepararImagens()
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio) } }
+        esperar(1_000)
+        regra.runOnUiThread { Conexao.mudar(false) }
+        esperar(500)
+        regra.onNodeWithText("Sem internet").assertExists()
+        foto("18-inicio-sem-internet")
+        regra.runOnUiThread { Conexao.mudar(true) }
+        esperar(500)
+        regra.onNodeWithText("Sem internet").assertDoesNotExist()
     }
 }

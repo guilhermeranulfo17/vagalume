@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         setContent {
-            TelaDeTV { AppVagalume(repo, aoSair = { finish() }, infoPainel = infoPainel) }
+            TelaDeTV { AppVagalume(repo, aoSair = { finish() }, infoPainel = infoPainel, falador = app.falador) }
         }
     }
 }

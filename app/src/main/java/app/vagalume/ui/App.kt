@@ -33,6 +33,7 @@ fun AppVagalume(
     aoSair: () -> Unit,
     telaInicial: Tela = Tela.Abertura,
     infoPainel: () -> InfoPainel = { InfoPainel(null, "", "", null) },
+    falador: app.vagalume.sistema.Falador? = null,
 ) {
     val versao = repo.versao // o painel mudou algo: redesenha
     val pilha = remember { mutableStateListOf(telaInicial) }
@@ -52,7 +53,11 @@ fun AppVagalume(
         else -> { { ir(Tela.Painel) } }
     }
 
-    CompositionLocalProvider(LocalAbrirPainel provides abrirPainel, LocalNomeApp provides (repo.catalogo.nome ?: "vagalume")) {
+    // Começou um vídeo: a voz para na hora.
+    LaunchedEffect(atual) { if (atual is Tela.Player) falador?.parar() }
+
+    CompositionLocalProvider(LocalAbrirPainel provides abrirPainel, LocalNomeApp provides (repo.catalogo.nome ?: "vagalume"),
+        LocalFalador provides falador?.takeIf { repo.catalogo.falar }) {
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
         when (atual) {
             Tela.Abertura -> TelaAbertura {
@@ -78,11 +83,12 @@ fun AppVagalume(
             }
             is Tela.Serie -> {
                 val serie = repo.catalogo.serie(atual.id)
-                if (serie == null) voltar() else TelaSerie(repo, perfil, serie) { v -> ir(Tela.Player(v.id)) }
+                // O pai apagou pelo painel: volta (fora do desenho da tela, sem risco de piscar).
+                if (serie == null) LaunchedEffect(atual) { voltar() } else TelaSerie(repo, perfil, serie) { v -> ir(Tela.Player(v.id)) }
             }
             is Tela.Player -> {
                 val video = repo.catalogo.video(atual.videoId)
-                if (video == null) voltar() else key(video.id) {
+                if (video == null) LaunchedEffect(atual) { voltar() } else key(video.id) {
                     TelaPlayer(repo, perfil, video, aoSair = { voltar() }, aoAbrirOutro = { outro ->
                         pilha[pilha.lastIndex] = Tela.Player(outro.id)
                     })

@@ -320,4 +320,14 @@ class PainelTest {
         assertEquals(200, pedir("PUT", "/api/nome", """{"nome":""}""", k).codigo)
         assertEquals(null, loja.catalogo.nome)
     }
+
+    @Test fun vozEDiagnosticoSoComPin() {
+        assertEquals(401, pedir("PUT", "/api/ajustes", """{"falar":false}""").codigo)
+        assertEquals(401, pedir("GET", "/api/diagnostico").codigo)
+        val k = criarPinEEntrar()
+        assertEquals(200, pedir("PUT", "/api/ajustes", """{"falar":false}""", k).codigo)
+        assertEquals(false, loja.catalogo.falar)
+        assertEquals(false, pedir("GET", "/api/tudo", cookie = k).json.getBoolean("falar"))
+        assertEquals(200, pedir("GET", "/api/diagnostico", cookie = k).codigo)
+    }
 }

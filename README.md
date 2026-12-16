@@ -77,6 +77,11 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 
    Na primeira vez a TV pergunta se confia no computador: escolha **OK**.
 
+## Voz e diagnóstico
+
+- **Voz:** ao parar numa capa, a TV fala o nome do vídeo (para quem ainda não lê). Desliga no painel, em **Na TV → Voz**. Se o aparelho não tiver voz em português, fica em silêncio.
+- **Se o app quebrar:** ele abre de novo sozinho e anota o erro. No painel, em **Mais → Diagnóstico**, aparece o erro para copiar e mandar a quem cuida do app, junto com memória e espaço livres da TV.
+
 ## Como funciona o controle
 
 | Botão | No início | No vídeo |
@@ -84,7 +89,7 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 | Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ na primeira fileira (ou na barra) vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s; ↑ ou ↓ liga/desliga a legenda (YouTube) |
 | OK | abre a capa | pausa / continua |
 | ⏯ | abre a capa | pausa / continua |
-| Voltar | volta uma tela | sai do vídeo (guarda onde parou) |
+| Voltar | volta uma tela; no meio das fileiras, sobe para o topo (só sai do app quem já está no topo) | sai do vídeo (guarda onde parou) |
 | ☰ (menu) | mostra o QR do painel dos pais | — |
 
 ## Para quem mexe no código

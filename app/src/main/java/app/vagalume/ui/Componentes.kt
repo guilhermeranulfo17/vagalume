@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -58,19 +59,20 @@ fun Imagem(
     val context = LocalContext.current
     // Áreas grandes tentam a capa em alta do YouTube e descem de qualidade se ela não existir.
     val opcoes = remember(endereco, grande) { Imagens.opcoes(endereco, grande) }
-    var tentativa by remember(endereco, grande) { mutableIntStateOf(0) }
+    val voltou = app.vagalume.sistema.Conexao.voltou
+    var tentativa by remember(endereco, grande, voltou) { mutableIntStateOf(0) }
     val modelo = remember(opcoes, tentativa) { Imagens.resolver(context, opcoes[tentativa.coerceAtMost(opcoes.lastIndex)]) }
     // Imagem que não abriu (internet caiu, link quebrado): mostra a reserva em vez de um quadrado vazio.
-    var falhou by remember(endereco, grande) { mutableStateOf(false) }
+    var falhou by remember(endereco, grande, voltou) { mutableStateOf(false) }
     if (falhou && reserva != null) { reserva(); return }
-    AsyncImage(
+    key(voltou) { AsyncImage(
         model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier, alpha = alpha,
         onError = {
             Imagens.naoExiste(opcoes[tentativa.coerceAtMost(opcoes.lastIndex)])
             if (tentativa < opcoes.lastIndex) tentativa++ else falhou = true
         },
         onSuccess = { falhou = false },
-    )
+    ) }
 }
 
 /** Imagens enviadas pelo painel ficam numa pasta do app: "imagem:nome.jpg". */
@@ -117,6 +119,7 @@ fun Capa(
     modifier: Modifier = Modifier,
     progresso: Float? = null,
     selo: String? = null,
+    novo: Boolean = false,
 ) {
     val altura = largura * 9f / 16f
     val forma = RoundedCornerShape(12.dp)
@@ -145,6 +148,13 @@ fun Capa(
                 selo, style = texto(11.sp, FontWeight.Black),
                 modifier = Modifier.padding(8.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
+        }
+        // Chegou há pouco: estrelinha amarela no canto (dá para entender sem ler).
+        if (novo) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp).clip(CircleShape).background(Cores.Vagalume),
+                contentAlignment = Alignment.Center,
+            ) { Icone(Icones.Estrela, Cores.TextoEscuro, 14.dp) }
         }
         if (progresso != null) {
             Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 13.dp, vertical = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x55FFFFFF))) {
@@ -206,6 +216,20 @@ fun Logo(modifier: Modifier = Modifier, tamanho: Float = 24f) {
                 .shadow(8.dp, CircleShape, ambientColor = Cores.Vagalume, spotColor = Cores.Vagalume)
                 .clip(CircleShape).background(Cores.Vagalume),
         )
+    }
+}
+
+/** Voz que fala o nome das capas. Nula = calada (desligada no painel, no player ou sem voz em português). */
+val LocalFalador = androidx.compose.runtime.staticCompositionLocalOf<app.vagalume.sistema.Falador?> { null }
+
+/** Fala [texto] quando o foco para nele um instantinho (andar rápido pelas capas não vira falatório). */
+@Composable
+fun FalarAoParar(texto: String?) {
+    val falador = LocalFalador.current
+    androidx.compose.runtime.LaunchedEffect(texto, falador) {
+        if (texto.isNullOrBlank() || falador == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(650)
+        falador.falar(texto)
     }
 }
 

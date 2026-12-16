@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import app.vagalume.sistema.Conexao
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +53,7 @@ import app.vagalume.dados.ItemSerie
 import app.vagalume.dados.ItemVideo
 import app.vagalume.dados.Perfil
 import app.vagalume.dados.Repositorio
+import app.vagalume.dados.TipoFileira
 import kotlinx.coroutines.delay
 
 enum class Zona { BARRA, DESTAQUE, CAPAS }
@@ -76,6 +79,12 @@ private fun Item.contem(videoId: String) = when (this) {
 }
 
 private const val NOVO_MS = 7L * 86_400_000L
+private const val SELO_NOVO_MS = 3L * 86_400_000L
+
+private fun Item.novo(agora: Long, janela: Long) = when (this) {
+    is ItemVideo -> agora - video.adicionadoEm < janela
+    is ItemSerie -> episodios.any { agora - it.adicionadoEm < janela }
+}
 
 @Composable
 fun TelaInicio(
@@ -133,6 +142,17 @@ fun TelaInicio(
         }
     }
 
+    // Voltar no meio das fileiras sobe para o topo; só sai do app quem já está no topo (criança não sai sem querer).
+    val noTopo = estado.zona == Zona.DESTAQUE || (linha == 0 && indice == 0 && estado.zona == Zona.CAPAS)
+    BackHandler(enabled = !noTopo) {
+        val primeira = fileiras.first().id
+        estado.fileiraId = primeira
+        estado.indices[primeira] = 0
+        estado.zona = Zona.DESTAQUE
+        estado.botao = 0
+        estado.vendoDestaque = destaque != null
+    }
+
     fun irParaLinha(nova: Int) { estado.fileiraId = fileiras[nova.coerceIn(0, fileiras.lastIndex)].id }
     fun irParaIndice(novo: Int) { estado.indices[fileira.id] = novo.coerceIn(0, fileira.itens.lastIndex) }
 
@@ -164,9 +184,23 @@ fun TelaInicio(
         true
     }
 
+    FalarAoParar(if (estado.zona == Zona.BARRA) fileira.titulo else item.titulo)
+
     Box(raiz) {
         Logo(Modifier.offset(28.dp, 20.dp))
         FotoPerfil(perfil.foto, 36.dp, modifier = Modifier.align(Alignment.TopEnd).offset((-48).dp, 22.dp))
+        // Sem internet: um aviso calmo no canto (as capas já guardadas continuam na tela).
+        if (!Conexao.online) {
+            Row(
+                Modifier.align(Alignment.TopEnd).offset((-100).dp, 27.dp).clip(CircleShape).background(Color(0x33FFFFFF))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icone(Icones.SemInternet, Cores.Vagalume, 15.dp)
+                Spacer(Modifier.width(7.dp))
+                BasicText("Sem internet", style = texto(12.sp, FontWeight.Black, Cores.TextoSuave))
+            }
+        }
 
         val proximoEp = remember(versao, item.chave) {
             (item as? ItemSerie)?.let { s ->
@@ -187,13 +221,13 @@ fun TelaInicio(
                 BasicText(fileira.titulo, style = TituloFileira)
             }
             // Troca de fileira na hora: animar desenharia duas fileiras juntas, o que pesa no Stick.
-            key(fileira.id) { LinhaDeCapas(fileira, indice, estado.zona == Zona.CAPAS) }
+            key(fileira.id) { LinhaDeCapas(fileira, indice, estado.zona == Zona.CAPAS, agora) }
         }
     }
 }
 
 @Composable
-private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
+private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean, agora: Long) {
     val lista = remember(fileira.id) { LazyListState(firstVisibleItemIndex = (indice - 2).coerceAtLeast(0)) }
     // A lista muda quando o painel coloca vídeo novo no começo: confere de novo se a capa escolhida está à vista.
     LaunchedEffect(fileira.id, indice, fileira.itens.size, fileira.itens.firstOrNull()?.chave) {
@@ -215,6 +249,8 @@ private fun LinhaDeCapas(fileira: Fileira, indice: Int, comFoco: Boolean) {
                 selecionada = comFoco && i == indice,
                 largura = 245.dp,
                 progresso = (it as? ItemVideo)?.progresso,
+                // Na fileira "Novidades" tudo é novo: lá a estrela não ajuda.
+                novo = fileira.tipo != TipoFileira.NOVIDADES && it.novo(agora, SELO_NOVO_MS),
             )
         }
     }

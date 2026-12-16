@@ -141,6 +141,9 @@ fun TelaPlayer(
     LaunchedEffect(estado.problema) {
         while (estado.problema == Problema.REDE) { delay(5_000); controle?.tentarDeNovo() }
     }
+    // A internet voltou: tenta na hora, sem esperar a próxima volta.
+    val voltou = app.vagalume.sistema.Conexao.voltou
+    LaunchedEffect(voltou) { if (voltou > 0 && estado.problema == Problema.REDE) controle?.tentarDeNovo() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controle?.pause(); salvarAtual() }
 
     fun pular(delta: Long) {
@@ -186,8 +189,10 @@ fun TelaPlayer(
             Fonte.YOUTUBE -> PlayerYoutube(video.endereco, inicioMs, estado, { legenda }) { controle = it }
         }
 
-        // Enquanto o vídeo não começa: a capa em tela cheia, escurecida (nada de tela preta nem do carregando do YouTube).
-        if (!estado.comecou && estado.problema == Problema.NENHUM) {
+        // Enquanto o vídeo não começa, e na pausa do YouTube: a capa em tela cheia, escurecida.
+        // Na pausa o YouTube mostra miniaturas de outros vídeos (que o pai não escolheu): a capa cobre.
+        val pausadoYoutube = video.fonte == Fonte.YOUTUBE && estado.comecou && !estado.tocando && !estado.carregando && !estado.terminou
+        if ((!estado.comecou || pausadoYoutube) && estado.problema == Problema.NENHUM) {
             Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
                 Imagem(video.fundo.ifBlank { video.capa }, Modifier.fillMaxSize(), alpha = 0.55f, grande = true)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66070B16), Color(0xE6070B16)))))
@@ -422,6 +427,7 @@ internal fun Aviso(icone: androidx.compose.ui.graphics.vector.ImageVector, frase
 /** Fim do vídeo: "ver de novo" + até 3 sugestões. Nada começa sozinho. */
 @Composable
 internal fun TelaFim(video: Video, sugestoes: List<Video>, sel: Int) {
+    FalarAoParar(if (sel == 0) "Ver de novo" else sugestoes.getOrNull(sel - 1)?.titulo)
     Box(Modifier.fillMaxSize().background(Color(0xE6070B16))) {
         Box(Modifier.fillMaxSize().background(FundoNoite.let { Brush.verticalGradient(listOf(Color(0x80070B16), Cores.Fundo)) }))
         Row(

@@ -64,6 +64,8 @@ data class Catalogo(
     val destaque: String? = null,
     /** Nome que aparece no logo da TV (escolhido no painel). Nulo = "vagalume". */
     val nome: String? = null,
+    /** A TV fala o nome da capa em que a criança parou (desligável no painel). */
+    val falar: Boolean = true,
 ) {
     fun categoria(id: String) = categorias.firstOrNull { it.id == id }
     fun perfil(id: String) = perfis.firstOrNull { it.id == id }

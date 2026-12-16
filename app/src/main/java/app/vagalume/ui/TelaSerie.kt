@@ -52,6 +52,8 @@ fun TelaSerie(repo: Repositorio, perfil: Perfil, serie: Serie, aoAssistir: (Vide
         if (indice < primeiro) lista.animateScrollToItem(indice) else if (indice > primeiro + 2) lista.animateScrollToItem(indice - 2)
     }
 
+    FalarAoParar(episodios.getOrNull(indice)?.titulo)
+
     Box(
         Modifier.fillMaxSize().background(Cores.Fundo).controleRemoto { t ->
             when (t) {

@@ -19,6 +19,7 @@ object Formato {
         put("fileiras", JSONArray(c.fileiras.map { JSONObject().put("id", it.id).put("ligada", it.ligada) }))
         put("destaque", c.destaque ?: JSONObject.NULL)
         put("nome", c.nome ?: JSONObject.NULL)
+        put("falar", c.falar)
     }
 
     fun perfilJson(p: Perfil) = JSONObject().put("id", p.id).put("nome", p.nome).put("foto", p.foto).put("ativo", p.ativo)
@@ -42,6 +43,7 @@ object Formato {
         fileiras = raiz.optJSONArray("fileiras").objetos().map { ConfigFileira(it.getString("id"), it.optBoolean("ligada", true)) },
         destaque = raiz.textoOuNulo("destaque"),
         nome = raiz.textoOuNulo("nome")?.trim()?.take(Formato.MAX_NOME)?.ifBlank { null },
+        falar = raiz.optBoolean("falar", true),
     )
 
     fun lerPerfil(o: JSONObject) = Perfil(o.getString("id"), o.getString("nome"), o.optString("foto"), o.optBoolean("ativo", true))

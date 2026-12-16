@@ -9,6 +9,7 @@ import app.vagalume.painel.Painel
 import app.vagalume.painel.Seguranca
 import app.vagalume.painel.Youtube
 import app.vagalume.sistema.Atualizador
+import app.vagalume.sistema.Conexao
 import app.vagalume.ui.Imagens
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -30,6 +31,9 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
         private set
     lateinit var atualizador: Atualizador
         private set
+    /** Voz que fala o nome das capas (nula nos testes). */
+    var falador: app.vagalume.sistema.Falador? = null
+        private set
 
     /** Porta em que o painel está respondendo (0 = ainda não ligou). */
     @Volatile var portaPainel = 0
@@ -37,6 +41,7 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        if (Build.FINGERPRINT != "robolectric") app.vagalume.sistema.Diagnostico.instalar(this, BuildConfig.VERSION_NAME)
         repositorio = Repositorio.criar(this)
         seguranca = Seguranca(File(noBackupFilesDir, "seguranca.json"))
         atualizador = Atualizador(this)
@@ -45,6 +50,8 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
         repositorio.loja.aoMudar { principal.post { repositorio.avisarMudanca() } }
 
         if (Build.FINGERPRINT != "robolectric") {
+            Conexao.ligar(this)
+            falador = runCatching { app.vagalume.sistema.Fala(this) }.getOrNull()
             ligarPainel()
             // Procura versão nova um pouco depois de abrir e depois a cada 6 horas.
             thread(name = "vagalume-versao", isDaemon = true) {
@@ -60,6 +67,10 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
             val p = Painel(
                 porta, repositorio.loja, seguranca, Youtube(), Imagens.pasta(this),
                 BuildConfig.VERSION_NAME, ::abrirRecurso, atualizador,
+                diagnostico = { apagar ->
+                    if (apagar) app.vagalume.sistema.Diagnostico.apagarErro(this)
+                    app.vagalume.sistema.Diagnostico.resumo(this, BuildConfig.VERSION_NAME)
+                },
             )
             if (runCatching { p.start(15_000, true) }.isSuccess) { portaPainel = porta; return@thread }
         }
