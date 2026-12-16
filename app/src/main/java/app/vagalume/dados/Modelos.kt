@@ -81,6 +81,8 @@ data class Catalogo(
     val nome: String? = null,
     /** A TV fala o nome da capa em que a criança parou (desligável no painel). */
     val falar: Boolean = true,
+    /** No fim do vídeo, o próximo começa sozinho depois de uma contagem curta (desligável no painel). */
+    val autoplay: Boolean = true,
 ) {
     fun categoria(id: String) = categorias.firstOrNull { it.id == id }
     fun perfil(id: String) = perfis.firstOrNull { it.id == id }

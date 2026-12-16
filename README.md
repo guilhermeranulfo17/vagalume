@@ -40,7 +40,9 @@ No painel dá para:
 - **Tempo:** nome, foto, ligar/desligar cada perfil; limite por dia, horário permitido, quanto tempo foi usado hoje, **+15 / +30 min** e o que cada um assistiu nos últimos 7 dias. Os nomes e fotos ficam só na TV.
 - **Mais:** atualizar o app, backup, apagar os vídeos de exemplo, trocar o PIN.
 
-O painel só funciona dentro de casa (mesmo Wi-Fi) e com o Vagalume aberto na TV. Nada fica exposto na internet.
+O painel só funciona dentro de casa (mesmo Wi-Fi), com a TV ligada. Não precisa estar com o Vagalume na tela: ele fica ligado por trás e liga sozinho quando a TV liga. Nada fica exposto na internet.
+
+**Endereço para salvar no celular:** `http://vagalume.local:8765`. Ele não muda mesmo se o roteador trocar o número da TV. Se não abrir no seu celular, use o número que aparece embaixo do QR (ex.: `http://192.168.0.12:8765`) e, para ele não mudar, reserve o IP da TV no roteador ("reserva de DHCP" / "IP fixo").
 
 ### Esqueci o PIN
 

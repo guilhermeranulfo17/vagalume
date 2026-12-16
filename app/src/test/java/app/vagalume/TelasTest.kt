@@ -288,4 +288,21 @@ class TelasTest {
         esperar(500)
         foto("22-hora-de-descansar")
     }
+
+    @Test fun fimComProximoAutomatico() {
+        val app = prepararImagens()
+        val v = app.repositorio.catalogo.video("gran-dillama")!!
+        regra.setContent { TelaDeTV { TelaFim(v, app.repositorio.sugestoes("p1", v), 1, 7) } }
+        esperar(1_000)
+        regra.onNodeWithText("Próximo em 7").assertExists()
+        foto("23-fim-proximo-automatico")
+    }
+
+    @Test fun enderecoFixoNaTelaDoQr() {
+        prepararImagens()
+        regra.setContent { TelaDeTV { TelaPainel({ InfoPainel("192.168.0.12:8765", "K7PQ2M", "0.5.2", null) }, aoVoltar = {}) } }
+        esperar(500)
+        regra.onNodeWithText("vagalume.local:8765").assertExists()
+        foto("24-painel-endereco-fixo")
+    }
 }

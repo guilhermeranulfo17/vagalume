@@ -77,7 +77,8 @@ fun TelaPainel(lerInfo: () -> InfoPainel, aoVoltar: (() -> Unit)?) {
                 Spacer(Modifier.height(6.dp))
                 BasicText("Escolha os vídeos pelo celular.", style = texto(16.sp, FontWeight.Bold, Cores.TextoSuave))
                 Spacer(Modifier.height(26.dp))
-                if (info.endereco == null) {
+                val endereco = info.endereco
+                if (endereco == null) {
                     BasicText("A TV não está no Wi-Fi.", style = texto(18.sp, FontWeight.Black, Cores.Vagalume))
                     Spacer(Modifier.height(8.dp))
                     BasicText("Conecte a TV ao Wi-Fi de casa e volte aqui.", style = texto(15.sp, FontWeight.Bold, Cores.TextoSuave))
@@ -89,6 +90,10 @@ fun TelaPainel(lerInfo: () -> InfoPainel, aoVoltar: (() -> Unit)?) {
                     BasicText("Sem câmera? Digite no navegador:", style = texto(13.sp, FontWeight.Bold, Cores.Apagado))
                     Spacer(Modifier.height(3.dp))
                     BasicText("${info.endereco}   ·   código ${info.codigo}", style = texto(17.sp, FontWeight.Black, Cores.Texto))
+                    Spacer(Modifier.height(10.dp))
+                    BasicText("Endereço fixo para salvar no celular:", style = texto(13.sp, FontWeight.Bold, Cores.Apagado))
+                    Spacer(Modifier.height(3.dp))
+                    BasicText("vagalume.local:${endereco.substringAfter(':', "8765")}", style = texto(17.sp, FontWeight.Black, Cores.Vagalume))
                 }
                 Spacer(Modifier.height(22.dp))
                 if (info.versaoNova != null) {

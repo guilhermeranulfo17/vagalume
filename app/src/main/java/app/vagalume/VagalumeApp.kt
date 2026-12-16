@@ -51,6 +51,7 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
 
         if (Build.FINGERPRINT != "robolectric") {
             Conexao.ligar(this)
+            app.vagalume.sistema.ServicoPainel.ligar(this)
             falador = runCatching { app.vagalume.sistema.Fala(this) }.getOrNull()
             ligarPainel()
             // Procura versão nova um pouco depois de abrir e depois a cada 6 horas.

@@ -870,6 +870,12 @@ function telaInicioTv(main) {
     try { await api("PUT", "/api/ajustes", { falar: e.target.checked }); await carregarTudo(); avisar(e.target.checked ? "A TV vai falar os nomes." : "A TV ficou em silêncio."); }
     catch (er) { avisar(er.message, true); e.target.checked = !e.target.checked; }
   });
+  const auto = interruptor("Próximo vídeo automático", "No fim do vídeo, o próximo episódio (ou um parecido) começa sozinho depois de uma contagem de 10 segundos.", d.autoplay !== false);
+  auto.querySelector("input").addEventListener("change", async (e) => {
+    try { await api("PUT", "/api/ajustes", { autoplay: e.target.checked }); await carregarTudo(); avisar(e.target.checked ? "O próximo vídeo vai começar sozinho." : "No fim do vídeo, a TV espera a criança escolher."); }
+    catch (er) { avisar(er.message, true); e.target.checked = !e.target.checked; }
+  });
+  main.append(el("h2", {}, "Fim do vídeo"), el("div.caixa", {}, auto));
   main.append(el("h2", {}, "Voz"), el("div.caixa", {}, voz));
 
   // Destaque

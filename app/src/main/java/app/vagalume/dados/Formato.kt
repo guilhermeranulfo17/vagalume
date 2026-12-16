@@ -20,6 +20,7 @@ object Formato {
         put("destaque", c.destaque ?: JSONObject.NULL)
         put("nome", c.nome ?: JSONObject.NULL)
         put("falar", c.falar)
+        put("autoplay", c.autoplay)
     }
 
     fun perfilJson(p: Perfil) = JSONObject().put("id", p.id).put("nome", p.nome).put("foto", p.foto).put("ativo", p.ativo)
@@ -46,6 +47,7 @@ object Formato {
         destaque = raiz.textoOuNulo("destaque"),
         nome = raiz.textoOuNulo("nome")?.trim()?.take(Formato.MAX_NOME)?.ifBlank { null },
         falar = raiz.optBoolean("falar", true),
+        autoplay = raiz.optBoolean("autoplay", true),
     )
 
     fun lerPerfil(o: JSONObject) = Perfil(

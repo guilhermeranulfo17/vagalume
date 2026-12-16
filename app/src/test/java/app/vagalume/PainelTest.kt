@@ -374,4 +374,13 @@ class PainelTest {
         repeat(5) { seg.conferir("0000") }
         assertTrue(seg.conferir("4321").esperaSeg > 0)
     }
+
+    @Test fun proximoAutomaticoEEnderecoFixo() {
+        val k = criarPinEEntrar()
+        assertEquals(true, loja.catalogo.autoplay)
+        assertEquals(200, pedir("PUT", "/api/ajustes", """{"autoplay":false}""", k).codigo)
+        assertEquals(false, loja.catalogo.autoplay)
+        assertTrue(Painel.hostPermitido("vagalume.local:8765"))
+        assertFalse(Painel.hostPermitido("vagalume.com:8765"))
+    }
 }

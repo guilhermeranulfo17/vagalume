@@ -466,6 +466,7 @@ class Painel(
 
     private fun salvarAjustes(o: JSONObject): JSONObject {
         if (o.has("falar")) loja.mudar { c -> c.copy(falar = o.optBoolean("falar", true)) }
+        if (o.has("autoplay")) loja.mudar { c -> c.copy(autoplay = o.optBoolean("autoplay", true)) }
         return JSONObject().put("ok", true)
     }
 
@@ -758,7 +759,7 @@ class Painel(
             val h = host.trim().lowercase()
             if (h.startsWith("[")) return h.substringBefore("]").length > 2
             val semPorta = h.substringBefore(':')
-            return semPorta == "localhost" || Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(semPorta)
+            return semPorta == "localhost" || semPorta == app.vagalume.sistema.Mdns.NOME || Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(semPorta)
         }
     }
 }

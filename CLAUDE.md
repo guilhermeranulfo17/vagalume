@@ -66,7 +66,7 @@ Um único app Android no Fire Stick faz tudo:
 3. **Início:** destaque grande no topo (imagem de ponta a ponta + assistir); fileiras: Continuar assistindo, Favoritos, Novidades, categorias do pai. Capa em foco cresce de leve, ganha contorno claro e o fundo muda junto. Cada fileira lembra a última capa focada.
 4. **Série:** episódios em capas grandes, já focado no próximo a assistir.
 5. **Player:** tela cheia, retoma de onde parou, OK pausa, ←/→ = −10 s/+10 s, controles somem sozinhos.
-6. **Fim do vídeo:** sem autoplay por padrão. "Ver de novo" + até 3 sugestões.
+6. **Fim do vídeo:** o próximo (episódio seguinte ou o mais parecido) começa sozinho depois de uma contagem de 10 s, com anel amarelo (pedido do dono, 16/12/2026; desligável no painel). "Ver de novo" + até 3 sugestões; setas cancelam a contagem.
 7. **Acabou o tempo:** tela calma, sem susto, "amanhã tem mais".
 
 ### Regras pra quem não lê (inegociáveis)
@@ -139,7 +139,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
 - Fase 4 (Painel): **aprovada** (o dono liberou a fase 5 com "Pode começar", 16/12/2026). Histórico: a v0.4.1 corrige vídeo novo escondido fora da tela; v0.4.2 capas do YouTube; v0.4.3 legenda no ↑/↓ e nome na tela; v0.4.4 assinatura no Android 9 (quem tem até a 0.4.3 atualiza uma vez pelo Downloader); v0.4.5 e v0.4.6 rodadas noturnas (desempenho, visual, fala dos títulos, internet caída, Voltar seguro, diagnóstico).
-- Fase 5 (Controle dos pais): **v0.5.1 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
+- Fase 5 (Controle dos pais): **v0.5.2 publicada; aguardando o dono testar** — limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -199,6 +199,9 @@ Um único app Android no Fire Stick faz tudo:
 39. **Depois de atualizar:** o instalador fecha o app e o painel sai do ar. `sistema/AoAtualizar.kt` (MY_PACKAGE_REPLACED) abre o app de novo sozinho; no Android 9 o sistema permite. Vale a partir da 0.5.1.
 40. **Hora de brincar** (ideia do dono, 16/12/2026; começa depois do ok da fase 5): no **fim de um desenho** (nunca no meio), se a criança assistiu tempo seguido (padrão 30 min de TV → 15 min de brincar, ajustável no painel), a TV toca um vídeo do pai (sorteado, sem repetir o último), mostra a atividade e um **pote que se enche de vagalumes** até acabar a pausa (sem números: ela não lê). TV bloqueada durante a pausa (só ☰ + PIN libera). No fim, som alegre e vídeo opcional "pode voltar". Cada pausa cumprida vira um vagalume na coleção da criança (prêmio por brincar, não por assistir).
 41. **Vídeos do pai (escolha A):** enviados pelo painel e guardados **só na TV** (nunca no repositório nem na internet; podem ter o nome real da criança). Até 1 min cada e cerca de 10 vídeos (o Stick tem ~1,4 GB livres). O backup não leva esses vídeos (arquivo grande demais); avisar no painel.
+42. **Painel sempre no ar:** `sistema/ServicoPainel.kt` é um serviço em primeiro plano (liga com o app e quando a TV liga, `AoLigarTv`) que segura o processador e o Wi-Fi acordados, para o celular achar a TV mesmo com o Vagalume fora da tela ou a TV no descanso. TV desligada da tomada continua sem painel.
+43. **Endereço fixo `vagalume.local`:** `sistema/Mdns.kt` responde a esse nome na rede de casa (mDNS, como impressoras), então o atalho do celular não quebra quando o roteador troca o número da TV. O Host `vagalume.local` é aceito pelo painel. O QR continua com o número (funciona sempre). Se o mDNS falhar no aparelho, plano B: reservar o IP da TV no roteador.
+44. **Próximo automático:** `autoplay` no catálogo (padrão ligado), contagem `CONTAGEM_SEG` = 10 s na `TelaFim`; não começa se o tempo de tela acabou.
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

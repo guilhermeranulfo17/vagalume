@@ -102,6 +102,7 @@ interface Controle {
 }
 
 private const val PULO_MS = 10_000L
+const val CONTAGEM_SEG = 10
 
 @Composable
 fun TelaPlayer(
@@ -178,7 +179,23 @@ fun TelaPlayer(
     // Liberou mais tempo pelo celular: a tela calma some sozinha (confere a cada 2 s enquanto parado).
     LaunchedEffect(acabou) { while (acabou != null) { delay(2_000); conferir() } }
     DisposableEffect(video.id) { onDispose { salvarAtual() } }
-    LaunchedEffect(estado.terminou) { if (estado.terminou) { selFim = 0; salvarAtual() } }
+    // Fim do vídeo: o próximo já vem selecionado e começa sozinho depois de uma contagem
+    // (como nos streamings grandes). Mexer nas setas cancela; sem tempo de tela, não começa.
+    var contagem by remember(video.id) { mutableIntStateOf(-1) }
+    LaunchedEffect(estado.terminou) {
+        if (!estado.terminou) { contagem = -1; return@LaunchedEffect }
+        val automatico = repo.catalogo.autoplay && sugestoes.isNotEmpty() && !ultimoVideo && acabou == null
+        selFim = if (automatico) 1 else 0
+        contagem = if (automatico) CONTAGEM_SEG else -1
+        salvarAtual()
+    }
+    LaunchedEffect(contagem) {
+        if (contagem > 0) { delay(1_000); contagem-- }
+        else if (contagem == 0) {
+            contagem = -1
+            if (repo.situacao(perfil).livre && !ultimoVideo && acabou == null) aoAbrirOutro(sugestoes[0])
+        }
+    }
     LaunchedEffect(toque, estado.tocando) {
         controlesVisiveis = true
         if (estado.tocando) { delay(3_500); controlesVisiveis = false }
@@ -208,8 +225,8 @@ fun TelaPlayer(
                 acabou != null -> {}
                 estado.problema == Problema.INDISPONIVEL -> if (t == Tecla.OK) aoSair()
                 estado.terminou -> when (t) {
-                    Tecla.ESQUERDA -> if (selFim > 0) selFim--
-                    Tecla.DIREITA -> if (selFim < sugestoes.size) selFim++
+                    Tecla.ESQUERDA -> { contagem = -1; if (selFim > 0) selFim-- }
+                    Tecla.DIREITA -> { contagem = -1; if (selFim < sugestoes.size) selFim++ }
                     Tecla.OK, Tecla.PLAY_PAUSE ->
                         if (selFim == 0) { estado.terminou = false; controle?.recomecar() } else aoAbrirOutro(sugestoes[selFim - 1])
                     else -> {}
@@ -269,7 +286,7 @@ fun TelaPlayer(
                 ultimoVideo = false; avisouTempo = false
                 if (acabou != null) { acabou = null; controle?.play() }
             }, abrirQr = null)
-        } else if (estado.terminou) TelaFim(video, sugestoes, selFim)
+        } else if (estado.terminou) TelaFim(video, sugestoes, selFim, contagem)
     }
 }
 
@@ -514,7 +531,7 @@ internal fun Aviso(icone: androidx.compose.ui.graphics.vector.ImageVector, frase
 
 /** Fim do vídeo: "ver de novo" + até 3 sugestões. Nada começa sozinho. */
 @Composable
-internal fun TelaFim(video: Video, sugestoes: List<Video>, sel: Int) {
+internal fun TelaFim(video: Video, sugestoes: List<Video>, sel: Int, contagem: Int = -1) {
     FalarAoParar(if (sel == 0) "Ver de novo" else sugestoes.getOrNull(sel - 1)?.titulo)
     Box(Modifier.fillMaxSize().background(Color(0xE6070B16))) {
         Box(Modifier.fillMaxSize().background(FundoNoite.let { Brush.verticalGradient(listOf(Color(0x80070B16), Cores.Fundo)) }))
@@ -536,7 +553,27 @@ internal fun TelaFim(video: Video, sugestoes: List<Video>, sel: Int) {
                 BasicText("Ver de novo", style = texto(14.sp, FontWeight.Black, if (deNovo) Cores.Texto else Cores.TextoSuave))
             }
             sugestoes.forEachIndexed { i, s ->
-                Capa(s.capa, s.titulo, sel == i + 1, 200.dp)
+                Column {
+                    // Em cima do próximo: um anel que vai se fechando (dá para entender sem ler).
+                    Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (i == 0 && contagem >= 0) {
+                            val alvo = 1f - contagem.toFloat() / CONTAGEM_SEG
+                            val progresso by androidx.compose.animation.core.animateFloatAsState(alvo, tween(1_000, easing = LinearEasing), label = "contagem")
+                            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawArc(Color(0x40FFFFFF), 0f, 360f, false, style = Stroke(4.dp.toPx()))
+                                    drawArc(Cores.Vagalume, -90f, 360f * progresso, false, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                                }
+                                Icone(Icones.Play, Cores.Vagalume, 10.dp, Modifier.offset(x = 1.dp))
+                            }
+                            Spacer(Modifier.width(9.dp))
+                            BasicText("Próximo em $contagem", style = texto(15.sp, FontWeight.Black, Cores.Vagalume))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Capa(s.capa, s.titulo, sel == i + 1, 200.dp)
+                    Spacer(Modifier.height(40.dp))
+                }
             }
         }
     }
