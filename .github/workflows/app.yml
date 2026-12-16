@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -68,7 +69,7 @@ jobs:
             || { echo "::error::O secret VAGALUME_KEYSTORE_BASE64 não é base64 válido. Cole de novo o conteúdo inteiro do arquivo VAGALUME_KEYSTORE_BASE64.txt."; exit 1; }
           echo "Chave: $(wc -c < "$RUNNER_TEMP/vagalume.jks") bytes"
           keytool -list -keystore "$RUNNER_TEMP/vagalume.jks" -storepass "$SENHA" -alias vagalume > "$RUNNER_TEMP/keytool.txt" 2>&1 \
-            || { echo "::error::A chave não abriu com a senha do secret VAGALUME_KEYSTORE_PASSWORD ($(wc -c < "$RUNNER_TEMP/vagalume.jks") bytes): $(grep -v Picked "$RUNNER_TEMP/keytool.txt" | tr '\n' ' ' | cut -c1-300)"; exit 1; }
+            || { echo "::error::A chave não abriu com a senha do secret VAGALUME_KEYSTORE_PASSWORD (a senha salva tem ${#SENHA} caracteres; a chave tem $(wc -c < "$RUNNER_TEMP/vagalume.jks") bytes): $(grep -v Picked "$RUNNER_TEMP/keytool.txt" | tr '\n' ' ' | cut -c1-300)"; exit 1; }
           export VAGALUME_KEYSTORE="$RUNNER_TEMP/vagalume.jks"
           export VAGALUME_KEYSTORE_PASSWORD="$SENHA" VAGALUME_KEY_PASSWORD="$SENHA" VAGALUME_KEY_ALIAS=vagalume
           ./gradlew :app:assembleRelease --console=plain 2>&1 | tee "$RUNNER_TEMP/build.txt" \
