@@ -226,6 +226,7 @@ class Painel(
             }))
             .put("versao", versaoApp)
             .put("paiNaTv", JSONArray(videosPaiNaTv()))
+            .put("paiErro", errosPai())
             .put("temTeste", c.videos.any { it.teste } || c.series.any { it.teste })
     }
 
@@ -374,6 +375,14 @@ class Painel(
         return JSONObject().put("ok", true).put("videosNaTv", JSONArray(videosPaiNaTv()))
     }
 
+    /** A TV anota em "id.erro" quando não consegue tocar um vídeo do pai (formato do celular). */
+    private fun errosPai(): JSONObject = JSONObject().apply {
+        for (v in loja.catalogo.brincar.videos) {
+            val f = pastaPai?.let { File(it, v.id + ".erro") }?.takeIf { it.isFile } ?: continue
+            put(v.id, runCatching { f.readText().take(80) }.getOrDefault("erro"))
+        }
+    }
+
     private fun videosPaiNaTv(): List<String> =
         loja.catalogo.brincar.videos.filter { v -> pastaPai?.let { File(it, v.arquivo).isFile } == true }.map { it.id }
 
@@ -444,7 +453,7 @@ class Painel(
             arquivo = c.brincar.videos.firstOrNull { it.id == id }?.arquivo
             c.copy(brincar = c.brincar.copy(videos = c.brincar.videos.filter { it.id != id }))
         }
-        arquivo?.let { a -> pastaPai?.let { File(it, a).delete() } }
+        arquivo?.let { a -> pastaPai?.let { File(it, a).delete(); File(it, "$id.erro").delete() } }
         return JSONObject().put("ok", true)
     }
 
@@ -879,6 +888,12 @@ class Painel(
         val nome = when (caminho) {
             "/", "/index.html" -> "index.html"
             else -> caminho.removePrefix("/").takeIf { it in ESTATICOS } ?: throw Erro(Response.Status.NOT_FOUND, "Não encontrado.")
+        }
+        if (nome == "index.html") {
+            // A versão vai no endereço do script: o app salvo na tela do celular (PWA) não fica preso no painel antigo.
+            val html = (abrirRecurso("painel/index.html")?.use { String(it.readBytes()) } ?: throw Erro(Response.Status.NOT_FOUND, "Não encontrado."))
+                .replace("/painel.js\"", "/painel.js?v=$versaoApp\"").replace("/painel.css\"", "/painel.css?v=$versaoApp\"")
+            return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply { addHeader("Cache-Control", "no-cache") }
         }
         return recurso("painel/$nome").apply {
             addHeader("Cache-Control", "no-cache")

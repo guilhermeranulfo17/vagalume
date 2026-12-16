@@ -69,6 +69,12 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
 
     fun pedirTesteBrincar() { testeBrincar++ }
 
+    /** Anota (ou apaga) o motivo de um vídeo do pai não tocar; o painel mostra ao lado do vídeo. */
+    fun anotarErroPai(v: VideoPai, motivo: String?) {
+        val f = pastaPai?.let { File(it, v.id + ".erro") } ?: return
+        runCatching { if (motivo == null) f.delete() else f.writeText(motivo) }
+    }
+
     fun arquivoPai(v: VideoPai): File? = pastaPai?.let { File(it, v.arquivo) }?.takeIf { it.isFile }
 
     /** Vídeos do pai cujo arquivo está mesmo na TV (o backup não leva os arquivos). */

@@ -555,6 +555,8 @@ class PainelTest {
         // a lista mostra o que está mesmo na TV; o arquivo não vai no backup
         val tudo = pedir("GET", "/api/tudo", cookie = k).json
         assertEquals(2, tudo.getJSONArray("paiNaTv").length())
+        File(pai, vs[1].id + ".erro").writeText("ERROR_CODE_DECODER_INIT_FAILED")
+        assertEquals("ERROR_CODE_DECODER_INIT_FAILED", pedir("GET", "/api/tudo", cookie = k).json.getJSONObject("paiErro").getString(vs[1].id))
         assertEquals(2, tudo.getJSONObject("brincar").getJSONArray("videos").length())
 
         assertEquals(200, pedir("PUT", "/api/pai/${vs[0].id}", """{"titulo":"Pular","fim":true}""", k).codigo)
@@ -568,6 +570,13 @@ class PainelTest {
 
         assertEquals(200, pedir("POST", "/api/brincar/testar", "{}", k).codigo)
         assertEquals(1, testes())
+    }
+
+    @Test fun paginaLevaAVersaoNoScript() {
+        val html = pedir("GET", "/").corpo
+        assertTrue(html, html.contains("/painel.js?v=9.9.9"))
+        assertTrue(html.contains("/painel.css?v=9.9.9"))
+        assertEquals(200, pedir("GET", "/painel.js?v=9.9.9").codigo)
     }
 
     @Test fun videoDoPaiTemLimiteDeQuantidade() {

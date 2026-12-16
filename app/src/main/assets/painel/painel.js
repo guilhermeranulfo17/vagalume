@@ -133,13 +133,25 @@ const estado = {
 };
 if (estado.codigo) history.replaceState(null, "", location.pathname); // o código não fica no histórico
 
-async function carregarTudo() { estado.dados = await api("GET", "/api/tudo"); return estado.dados; }
+async function carregarTudo() { estado.dados = await api("GET", "/api/tudo"); conferirVersao(estado.dados.versao); return estado.dados; }
+
+// O app salvo na tela do celular pode estar com o painel antigo guardado: se a TV mudou de versão, recarrega uma vez.
+const VERSAO_PAGINA = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch (e) { return ""; } })();
+function conferirVersao(v) {
+  if (!v || !VERSAO_PAGINA || v === VERSAO_PAGINA || sessionStorage.getItem("recarregou-" + v)) return;
+  sessionStorage.setItem("recarregou-" + v, "1");
+  location.reload();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") api("GET", "/api/estado").then((e) => conferirVersao(e.versao)).catch(() => null);
+});
 
 async function iniciar() {
   trocar($("#app"), el("div.carregando", {}, el("div.girando")));
   try {
     const e = await api("GET", "/api/estado");
     Object.assign(estado, { entrou: e.entrou, temPin: e.temPin, versao: e.versao, espera: e.esperaSeg });
+    conferirVersao(e.versao);
     if (estado.entrou) await carregarTudo();
   } catch (err) {
     trocar($("#app"), el("div.entrar", {}, logo(), el("p", {}, err.message), el("button.btn.forte", { onclick: iniciar }, "Tentar de novo")));
@@ -1135,6 +1147,7 @@ function telaPerfis(main) {
 function pintarBrincar(caixa) {
   const b = estado.dados.brincar || { ligado: false, assistirMin: 30, brincarMin: 15, videos: [] };
   const naTv = new Set(estado.dados.paiNaTv || []);
+  const erros = estado.dados.paiErro || {};
   const salvar = async (corpo) => {
     try { await api("PUT", "/api/brincar", corpo); await carregarTudo(); avisar("Pronto! Já vale na TV."); pintarBrincar(caixa); }
     catch (e) { avisar(e.message, true); }
@@ -1149,7 +1162,8 @@ function pintarBrincar(caixa) {
   const lista = el("ul.vistos.pai", {}, b.videos.length ? b.videos.map((v) => el("li", {},
     el("span.sem", {}, icone(v.fim ? "check" : "play")),
     el("span.t", {}, el("small", {}, v.fim ? "No fim: pode voltar" : "No começo da pausa"), v.titulo,
-      naTv.has(v.id) ? null : el("small.ruim", {}, "O arquivo não está nesta TV (veio do backup). Envie de novo.")),
+      naTv.has(v.id) ? null : el("small.ruim", {}, "O arquivo não está nesta TV (veio do backup). Envie de novo."),
+      erros[v.id] ? el("small.ruim", {}, "A TV não conseguiu tocar este vídeo. No iPhone: Ajustes → Câmera → Formatos → \"Mais compatível\" e desligue \"Vídeo HDR\". Grave de novo e mande este no lugar.") : null),
     el("b", {}, v.duracaoSeg ? v.duracaoSeg + " s" : ""),
     el("button.icone-btn", { "aria-label": "Mudar", onclick: () => editarVideoPai(v, caixa) }, icone("lapis")),
   )) : [el("li", {}, el("span.t", {}, "Nenhum vídeo ainda. Sem vídeo, a TV mostra só o pote."))]);
@@ -1167,7 +1181,16 @@ function pintarBrincar(caixa) {
       el("button.btn.pequeno.forte", { onclick: () => enviarVideoPai(false, progresso, caixa) }, icone("mais"), "Do começo"),
       el("button.btn.pequeno", { onclick: () => enviarVideoPai(true, progresso, caixa) }, icone("mais"), "Do fim")),
     el("div.botoes", {},
-      el("button.btn.largo", { onclick: async () => { try { await api("POST", "/api/brincar/testar"); avisar("Olhe a TV! (o teste dura 1 minuto; Voltar sai)"); } catch (e) { avisar(e.message, true); } } }, icone("tv"), "Testar na TV agora"))));
+      el("button.btn.largo", { onclick: async () => {
+        try {
+          await api("POST", "/api/brincar/testar");
+          const temComeco = b.videos.some((v) => !v.fim && naTv.has(v.id));
+          avisar(temComeco ? "Olhe a TV: primeiro o seu vídeo, depois o pote (o teste dura 1 minuto; Voltar sai)." : "Olhe a TV. Sem vídeo \"Do começo\", o teste mostra só o pote.");
+          // Depois de alguns segundos, confere se a TV conseguiu tocar.
+          setTimeout(async () => { await carregarTudo().catch(() => null); pintarBrincar(caixa); }, 8000);
+        } catch (e) { avisar(e.message, true); }
+      } }, icone("tv"), "Testar na TV agora")),
+    el("p.miuda", { style: "margin:8px 0 0" }, "O Vagalume precisa estar aberto na TV para o teste aparecer.")));
 }
 
 /** Escolhe (ou grava) o vídeo no celular, confere a duração e manda para a TV com a barra de progresso. */

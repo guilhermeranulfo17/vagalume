@@ -119,8 +119,8 @@ fun TelaBrincar(
 
     CompositionLocalProvider(LocalAbrirPainel provides null) {
         when (fase) {
-            Fase.VIDEO -> VideoDoPai(arquivo!!) { fase = if (restante() <= 0) Fase.FIM else Fase.POTE }
-            Fase.VIDEO_FIM -> VideoDoPai(repo.arquivoPai(videoFim!!)!!) { fase = Fase.FIM }
+            Fase.VIDEO -> VideoDoPai(arquivo!!, { repo.anotarErroPai(video!!, it) }) { fase = if (restante() <= 0) Fase.FIM else Fase.POTE }
+            Fase.VIDEO_FIM -> VideoDoPai(repo.arquivoPai(videoFim!!)!!, { repo.anotarErroPai(videoFim, it) }) { fase = Fase.FIM }
             Fase.PIN -> TecladoPin(pinTv!!) { aoTerminar(false) }
             Fase.POTE -> Pote(fracao, teste) { if (pinTv?.temPin == true && !teste) fase = Fase.PIN }
             Fase.FIM -> Comemorar(if (teste) repo.vagalumes(perfil.id) else repo.vagalumes(perfil.id) + 1, ganhou = !teste) { aoTerminar(true) }
@@ -130,7 +130,7 @@ fun TelaBrincar(
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun VideoDoPai(arquivo: java.io.File, aoAcabar: () -> Unit) {
+private fun VideoDoPai(arquivo: java.io.File, anotar: (String?) -> Unit, aoAcabar: () -> Unit) {
     val context = LocalContext.current
     val player = remember(arquivo) {
         ExoPlayer.Builder(context).build().apply {
@@ -141,8 +141,12 @@ private fun VideoDoPai(arquivo: java.io.File, aoAcabar: () -> Unit) {
     }
     DisposableEffect(player) {
         val ouvinte = object : Player.Listener {
-            override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) aoAcabar() }
-            override fun onPlayerError(error: PlaybackException) { aoAcabar() }
+            override fun onPlaybackStateChanged(s: Int) {
+                if (s == Player.STATE_READY) anotar(null)
+                if (s == Player.STATE_ENDED) aoAcabar()
+            }
+            // Não tocou (ex.: vídeo HDR/HEVC do iPhone que o Stick não abre): anota para o painel explicar e segue para o pote.
+            override fun onPlayerError(error: PlaybackException) { anotar(error.errorCodeName); aoAcabar() }
         }
         player.addListener(ouvinte)
         onDispose { player.removeListener(ouvinte); player.release() }
