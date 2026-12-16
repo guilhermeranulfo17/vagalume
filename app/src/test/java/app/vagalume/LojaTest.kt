@@ -56,6 +56,9 @@ class LojaTest {
         assertTrue(Atualizador.maisNova("0.4.0", "0.3.0"))
         assertTrue(Atualizador.maisNova("0.10.0", "0.9.9"))
         assertTrue(Atualizador.maisNova("1.0", "0.99.99"))
+        assertEquals("0.6.0", Atualizador.versaoDoEndereco("https://github.com/guilhermeranulfo17/vagalume/releases/tag/v0.6.0"))
+        assertEquals(null, Atualizador.versaoDoEndereco("https://github.com/guilhermeranulfo17/vagalume/releases/tag/videos-teste"))
+        assertEquals(null, Atualizador.versaoDoEndereco(null))
         assertFalse(Atualizador.maisNova("0.4.0", "0.4.0"))
         assertFalse(Atualizador.maisNova("0.3.9", "0.4.0"))
     }

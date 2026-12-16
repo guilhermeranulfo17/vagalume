@@ -33,6 +33,8 @@ class Atualizador(private val context: Context) : Atualizacoes {
     @Volatile private var baixando = false
     @Volatile private var progresso = 0
     @Volatile private var erro: String? = null
+    @Volatile private var procurando = false
+    @Volatile private var falhaBusca: String? = null
 
     val atual: String get() = BuildConfig.VERSION_NAME
 
@@ -45,6 +47,8 @@ class Atualizador(private val context: Context) : Atualizacoes {
         .put("erro", erro ?: JSONObject.NULL)
         .put("podeInstalar", podeInstalar())
         .put("verificadoEm", verificadoEm)
+        .put("procurando", procurando)
+        .put("falhaBusca", falhaBusca ?: JSONObject.NULL)
 
     private fun podeInstalar() = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
 
@@ -53,30 +57,65 @@ class Atualizador(private val context: Context) : Atualizacoes {
         thread(name = "vagalume-atualizacao", isDaemon = true) { verificarAgora() }
     }
 
+    /** O que achou no GitHub. */
+    internal class Achado(val versao: String, val apk: String?, val notas: String)
+
+    /**
+     * Procura pela API do GitHub; se falhar (limite de pedidos, certificado, rede), tenta pela página
+     * de "última versão" do site. Se as duas falharem, guarda o motivo para o painel mostrar
+     * (antes dizia "É a mais nova" mesmo sem ter conseguido procurar).
+     */
     fun verificarAgora() {
-        runCatching {
-            val c = (URL(API).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000; readTimeout = 10_000
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "Vagalume-TV")
-            }
-            try {
-                if (c.responseCode != 200) return
-                val r = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val versao = r.getString("tag_name").removePrefix("v")
-                val assets = r.optJSONArray("assets")
-                val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-                    .firstOrNull { it.optString("name") == "vagalume.apk" }?.optString("browser_download_url")
-                verificadoEm = System.currentTimeMillis()
-                if (apk != null && maisNova(versao, atual)) {
-                    urlApk = apk
-                    notas = r.optString("body").take(4000)
-                    nova = versao
-                } else {
-                    nova = null
+        procurando = true
+        try {
+            val achado = try { pelaApi() } catch (e1: Exception) {
+                try { pelaPagina() } catch (e2: Exception) {
+                    falhaBusca = motivo(e1) + " / " + motivo(e2)
+                    return
                 }
-            } finally { c.disconnect() }
+            }
+            falhaBusca = null
+            if (achado.apk != null && maisNova(achado.versao, atual)) {
+                urlApk = achado.apk
+                notas = achado.notas
+                nova = achado.versao
+            } else {
+                nova = null
+            }
+        } finally {
+            verificadoEm = System.currentTimeMillis()
+            procurando = false
         }
+    }
+
+    private fun pelaApi(): Achado {
+        val c = (URL(API).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000; readTimeout = 10_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "Vagalume-TV")
+        }
+        try {
+            if (c.responseCode != 200) throw java.io.IOException("GitHub respondeu ${c.responseCode}")
+            val r = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val assets = r.optJSONArray("assets")
+            val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+                .firstOrNull { it.optString("name") == "vagalume.apk" }?.optString("browser_download_url")
+            return Achado(r.getString("tag_name").removePrefix("v"), apk, r.optString("body").take(4000))
+        } finally { c.disconnect() }
+    }
+
+    /** github.com/…/releases/latest manda para …/releases/tag/vX.Y.Z: a versão vem no endereço. */
+    private fun pelaPagina(): Achado {
+        val c = (URL(PAGINA).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000; readTimeout = 10_000; instanceFollowRedirects = false
+            requestMethod = "HEAD"
+            setRequestProperty("User-Agent", "Vagalume-TV")
+        }
+        try {
+            val versao = versaoDoEndereco(c.getHeaderField("Location"))
+                ?: throw java.io.IOException("site respondeu ${c.responseCode}")
+            return Achado(versao, "https://github.com/$REPO/releases/download/v$versao/vagalume.apk", "")
+        } finally { c.disconnect() }
     }
 
     override fun instalar(): String? {
@@ -158,7 +197,20 @@ class Atualizador(private val context: Context) : Atualizacoes {
         fun assinaturas(info: android.content.pm.PackageInfo): Set<String> =
             (info.signingInfo?.apkContentsSigners ?: info.signatures ?: emptyArray()).map { it.toCharsString() }.toSet()
 
-        const val API = "https://api.github.com/repos/guilhermeranulfo17/vagalume/releases/latest"
+        const val REPO = "guilhermeranulfo17/vagalume"
+        const val API = "https://api.github.com/repos/$REPO/releases/latest"
+        const val PAGINA = "https://github.com/$REPO/releases/latest"
+
+        fun versaoDoEndereco(endereco: String?): String? =
+            endereco?.let { Regex("""/releases/tag/v(\d+(?:\.\d+){1,3})/?$""").find(it)?.groupValues?.get(1) }
+
+        /** Motivo curto, para o painel (o pai pode mandar print). */
+        fun motivo(e: Exception): String = when (e) {
+            is javax.net.ssl.SSLException -> "certificado"
+            is java.net.UnknownHostException -> "sem internet"
+            is java.net.SocketTimeoutException -> "demorou demais"
+            else -> e.message?.take(60) ?: e.javaClass.simpleName
+        }
 
         fun maisNova(nova: String, atual: String): Boolean {
             val a = nova.split('.').map { it.toIntOrNull() ?: 0 }

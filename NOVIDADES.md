@@ -1,6 +1,5 @@
-Hora de brincar.
+Atualização mais confiável.
 
-- Depois de um tempo seguido de TV (você escolhe), no fim do desenho a TV toca um vídeo seu e mostra um pote que se enche de vagalumes. Quando enche: "Pode voltar!" e ela ganha um vagalume.
-- Mande seus vídeos (até 1 minuto) pelo celular: Tempo → Hora de brincar. Eles ficam só na TV.
-- Botão "Testar na TV agora" para ver como fica.
-- Liberar antes: ☰ no controle + PIN.
+- "Procurar agora" espera a TV terminar de procurar (antes desistia em 2 segundos).
+- Se a TV não conseguir falar com o GitHub, o painel mostra o motivo em vez de dizer "É a mais nova".
+- Segundo caminho de busca quando o primeiro falha.

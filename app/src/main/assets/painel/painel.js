@@ -1462,11 +1462,17 @@ async function pintarAtualizacao(caixa) {
       } catch (e) { caixa.append(el("div.alerta", {}, icone("alerta"), e.message)); }
     } }, icone("baixar"), "Atualizar a TV para a " + a.nova));
   } else {
-    botoes.append(el("button.btn", { onclick: async () => { trocar(caixa, el("div.carregando", { style: "padding:10px" }, el("div.girando"))); await api("POST", "/api/atualizacao/verificar").catch(() => null); setTimeout(() => pintarAtualizacao(caixa), 2500); } }, "Procurar agora"));
+    botoes.append(el("button.btn", { onclick: async () => { trocar(caixa, el("div.carregando", { style: "padding:10px" }, el("div.girando"))); await api("POST", "/api/atualizacao/verificar").catch(() => null);
+      // Espera a TV terminar de procurar (o Stick pode demorar), no máximo 30 s.
+      for (let i = 0; i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); const e = await api("GET", "/api/atualizacao").catch(() => null); if (e && !e.procurando) break; }
+      pintarAtualizacao(caixa); } }, "Procurar agora"));
   }
   trocar(caixa, 
     el("p", { style: "margin:0 0 4px" }, a.nova ? el("b", { style: "color:var(--vagalume)" }, "Versão nova " + a.nova + " disponível!") : el("b", {}, "A TV está na versão " + a.atual)),
-    a.nova ? el("p.dica", { style: "white-space:pre-wrap;max-height:160px;overflow:auto" }, (a.notas || "").replace(/[#*`]/g, "").trim()) : el("p.dica", {}, "É a mais nova."),
+    a.nova ? el("p.dica", { style: "white-space:pre-wrap;max-height:160px;overflow:auto" }, (a.notas || "").replace(/[#*`]/g, "").trim())
+      : a.falhaBusca ? el("div.alerta", {}, icone("alerta"), el("span", {}, "A TV não conseguiu procurar versão nova (" + a.falhaBusca + "). Tente de novo em alguns minutos. Se continuar, atualize uma vez pelo app Downloader com o endereço is.gd/vagalumetv."))
+      : a.verificadoEm ? el("p.dica", {}, "É a mais nova (procurado às " + new Date(a.verificadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ").")
+      : el("p.dica", {}, "Ainda não procurou. Toque em Procurar agora."),
     a.nova && !a.podeInstalar ? el("div.alerta.info", {}, icone("alerta"), "Na primeira vez, a TV pede uma permissão: Configurações → Minha Fire TV → Opções do desenvolvedor → Instalar apps desconhecidos → Vagalume (Ligado).") : null,
     botoes);
 }
