@@ -137,17 +137,27 @@ class Atualizador(private val context: Context) : Atualizacoes {
     }
 
     @Suppress("DEPRECATION")
-    private fun mesmaAssinatura(apk: File): Boolean {
+    internal fun mesmaAssinatura(apk: File): Boolean {
         val pm = context.packageManager
-        val baixado = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: return false
+        val baixado = pm.getPackageArchiveInfo(apk.path, FLAGS_ASSINATURA) ?: return false
         if (baixado.packageName != context.packageName) return false
-        val instalado = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        val a = baixado.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() ?: return false
-        val b = instalado.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() ?: return false
-        return a.isNotEmpty() && a == b
+        val instalado = pm.getPackageInfo(context.packageName, FLAGS_ASSINATURA)
+        val a = assinaturas(baixado)
+        return a.isNotEmpty() && a == assinaturas(instalado)
     }
 
     companion object {
+        /**
+         * No Android 9 (o Fire Stick), um APK baixado só tem a assinatura lida com GET_SIGNATURES;
+         * com GET_SIGNING_CERTIFICATES sozinho ela vem vazia e a atualização era recusada.
+         */
+        @Suppress("DEPRECATION")
+        val FLAGS_ASSINATURA = PackageManager.GET_SIGNATURES or PackageManager.GET_SIGNING_CERTIFICATES
+
+        @Suppress("DEPRECATION")
+        fun assinaturas(info: android.content.pm.PackageInfo): Set<String> =
+            (info.signingInfo?.apkContentsSigners ?: info.signatures ?: emptyArray()).map { it.toCharsString() }.toSet()
+
         const val API = "https://api.github.com/repos/guilhermeranulfo17/vagalume/releases/latest"
 
         fun maisNova(nova: String, atual: String): Boolean {

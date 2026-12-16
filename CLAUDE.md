@@ -137,7 +137,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 1 (Plano): **aprovada** ("pode começar", 16/12/2026).
 - Fase 2 (Design): **aprovada** — B com a barra de ícones da C → `design/final-vagalume.png`.
 - Fase 3 (App navegável): **aprovada** — v0.3.0 instalada e funcionando no Fire Stick do dono (16/12/2026), link curto `is.gd/vagalumetv`.
-- Fase 4 (Painel): **v0.4.3 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer. A v0.4.2 faz as capas da internet (YouTube) aparecerem. A v0.4.3: legenda no ↑/↓, barra sobe até o Assistir, nome da tela pelo painel, menos trabalho durante o vídeo.
+- Fase 4 (Painel): **v0.4.4 publicada; aguardando o dono testar** (painel no celular, playlist vira série, atualização pelo painel). A v0.4.1 corrige vídeo novo escondido fora da tela na TV e deixa o "Colocar na TV" impossível de esquecer. A v0.4.2 faz as capas da internet (YouTube) aparecerem. A v0.4.3: legenda no ↑/↓, barra sobe até o Assistir, nome da tela pelo painel, menos trabalho durante o vídeo. A v0.4.4 conserta a conferência de assinatura no Android 9 (até a 0.4.3 a atualização pelo painel sempre recusava; quem tem essas versões atualiza uma vez pelo Downloader).
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -179,6 +179,7 @@ Um único app Android no Fire Stick faz tudo:
 21. **Legenda:** começa sempre desligada (alguns vídeos ligavam sozinhos); ↑ ou ↓ no player liga/desliga, pelo módulo `captions` da IFrame API.
 22. **Qualidade do YouTube:** o player oficial incorporado escolhe a qualidade sozinho (internet + quadros perdidos); não existe jeito permitido de forçar 1080p. Baixar o vídeo para tocar no nosso player é proibido (regra do projeto). O app reduz o próprio trabalho durante o vídeo para não roubar fôlego do aparelho.
 23. **Recomendações** ("algoritmo"): calculadas na própria TV a partir do que cada perfil assiste, sem pixel de rastreamento nem serviço de fora. Entram na fase 5, junto com o histórico.
+24. **Assinatura no Android 9:** `getPackageArchiveInfo` só lê certificados com `GET_SIGNATURES` (conferido no código do Android 9); usar `GET_SIGNATURES or GET_SIGNING_CERTIFICATES` e ler `signingInfo ?: signatures` (`Atualizador.FLAGS_ASSINATURA`).
 
 ## Como perguntar a este dono
 - Perguntas **concretas, de sim/não ou A/B**, com a recomendação. Nada técnico ou abstrato: o que dá pra decidir sozinho, decida e registre aqui.

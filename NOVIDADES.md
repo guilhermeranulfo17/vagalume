@@ -1,3 +1,7 @@
+Correção: "Atualizar a TV" pelo painel recusava o arquivo verdadeiro.
+
+- No Android 9 (o do Fire Stick) o app lia a assinatura do arquivo baixado de um jeito que volta vazio, e dizia "não é do Vagalume original". Agora lê do jeito que o Android 9 entende. Esta versão precisa ser instalada uma vez pelo Downloader; as próximas o painel instala.
+
 Ajustes pedidos depois do primeiro teste na TV.
 
 - Legenda: começa sempre desligada. No vídeo do YouTube, aperte ↑ ou ↓ no controle para ligar ou desligar.
