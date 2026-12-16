@@ -205,7 +205,7 @@ private fun Destaque(item: Item, favorito: Boolean, comFoco: Boolean, botao: Int
     val forma = RoundedCornerShape(16.dp)
     Box(Modifier.offset(100.dp, 68.dp).size(812.dp, 240.dp).clip(forma).background(Cores.NavyEscuro)) {
         Crossfade(fundo, animationSpec = tween(220), label = "fundo") {
-            if (it.isBlank()) CapaSemImagem(item.titulo, Modifier.fillMaxSize()) else Imagem(it, Modifier.fillMaxSize())
+            Imagem(it, Modifier.fillMaxSize()) { CapaSemImagem(item.titulo, Modifier.fillMaxSize()) }
         }
         Box(
             Modifier.fillMaxSize().background(

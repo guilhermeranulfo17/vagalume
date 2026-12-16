@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +46,17 @@ fun Modifier.brilho(ativo: Boolean, forma: androidx.compose.ui.graphics.Shape): 
     if (!ativo) this else this.shadow(22.dp, forma, clip = false, ambientColor = Cores.Vagalume, spotColor = Cores.Vagalume)
 
 @Composable
-fun Imagem(endereco: String, modifier: Modifier = Modifier) {
-    if (endereco.isBlank()) return
+fun Imagem(endereco: String, modifier: Modifier = Modifier, reserva: (@Composable () -> Unit)? = null) {
+    if (endereco.isBlank()) { reserva?.invoke(); return }
     val context = LocalContext.current
     val modelo = remember(endereco) { Imagens.resolver(context, endereco) }
-    AsyncImage(model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    // Imagem que não abriu (internet caiu, link quebrado): mostra a reserva em vez de um quadrado vazio.
+    var falhou by remember(endereco) { mutableStateOf(false) }
+    if (falhou && reserva != null) { reserva(); return }
+    AsyncImage(
+        model = modelo, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
+        onError = { falhou = true }, onSuccess = { falhou = false },
+    )
 }
 
 /** Imagens enviadas pelo painel ficam numa pasta do app: "imagem:nome.jpg". */
@@ -81,7 +89,7 @@ fun Capa(
             .clip(forma)
             .background(Cores.NavyEscuro),
     ) {
-        if (imagem.isBlank()) CapaSemImagem(nome ?: "", Modifier.fillMaxSize()) else Imagem(imagem, Modifier.fillMaxSize())
+        Imagem(imagem, Modifier.fillMaxSize()) { CapaSemImagem(nome ?: "", Modifier.fillMaxSize()) }
         if (nome != null) {
             Box(
                 Modifier.fillMaxWidth().height(altura * 0.5f).align(Alignment.BottomStart)

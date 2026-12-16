@@ -16,6 +16,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import java.io.File
 import java.io.InputStream
@@ -73,6 +74,8 @@ class VagalumeApp : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
             .diskCache { DiskCache.Builder().directory(File(cacheDir, "capas")).maxSizeBytes(60L * 1024 * 1024).build() }
+            // Registrado à mão (não depende de descoberta automática, que o encolhimento do APK pode apagar).
+            .components { add(OkHttpNetworkFetcherFactory()) }
             .crossfade(180)
             .build()
 }

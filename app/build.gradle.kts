@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
+    implementation(libs.coil.rede) // sem isto o Coil 3 não abre imagens da internet (capas do YouTube)
     implementation(libs.youtube.player)
     implementation(libs.nanohttpd)
     implementation(libs.qrcodegen)
