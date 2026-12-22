@@ -34,7 +34,7 @@ O Vagalume aparece em **Seus apps e canais**. Para deixá-lo na tela inicial: em
 
 No painel dá para:
 
-- **Adicionar:** colar o link de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos, e o nome já vem **arrumado** (sem "episódio completo", "desenho animado", nome do canal, emoji...). Se o nome tiver cara de episódio ("Bluey | Ônibus"), a série e o número já vêm escolhidos. Se for filme (nome com "filme" ou 40 min ou mais), liga "É um filme" e o vídeo vai para a fileira **Filmes** (criada sozinha, com ícone de claquete). Tudo pode ser trocado antes de salvar.
+- **Adicionar:** colar o link de um vídeo do **Google Drive** (compartilhado com "Qualquer pessoa com o link"; a TV toca direto do seu Drive), de um vídeo do YouTube (inclusive "não listado"), de uma **playlist inteira** (vira série) ou de um arquivo `.mp4`/`.m3u8` (https). Nome e capa vêm sozinhos, e o nome já vem **arrumado** (sem "episódio completo", "desenho animado", nome do canal, emoji...). Se o nome tiver cara de episódio ("Bluey | Ônibus"), a série e o número já vêm escolhidos. Se for filme (nome com "filme" ou 40 min ou mais), liga "É um filme" e o vídeo vai para a fileira **Filmes** (criada sozinha, com ícone de claquete). Tudo pode ser trocado antes de salvar.
 - **Internet Archive (archive.org):** cole o link da página (`archive.org/details/...`). A TV acha os vídeos .mp4: um vídeo vira cadastro normal; vários viram uma série. O painel avisa se a página não diz que é domínio público. Só coloque o que for livre ou seu.
 - **Áudio em inglês:** a TV pede ao YouTube o áudio em português. Se o vídeo tiver dublagem em português, ela é a que toca; se o vídeo só tiver inglês, não tem como trocar: procure uma versão dublada. Em arquivo (.mp4/.m3u8) com vários áudios, o português começa sozinho e dá para trocar na pausa.
 - **Vídeos:** editar nome, capa, categorias, série e episódio, quem pode ver; esconder sem apagar; apagar. **Arrumar nomes** mostra o que dá para organizar no que já está na TV (nomes, episódio solto que é de uma série, filme fora da fileira Filmes) e só muda o que você deixar marcado.
@@ -119,10 +119,10 @@ Precisa do [Android Platform Tools](https://developer.android.com/tools/releases
 
 | Botão | No início | No vídeo |
 |---|---|---|
-| Setas | andam pelas capas; ← na primeira capa vai para a barra de ícones; ↑ na primeira fileira (ou na barra) vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s. **Pausado:** ↓ chega nos botões **Próximo episódio** (série), **Legenda** (YouTube) e **Áudio** (arquivo com mais de um idioma), ←/→ escolhe, OK aciona, ↑ sai |
+| Setas | andam pelas capas (a capa em foco fica no primeiro lugar e a fileira anda); ← na primeira capa abre o **menu** (Início, Séries, Filmes, Favoritos); ↑ na primeira fileira vai para "Assistir" e o coração | ← volta 10 s, → avança 10 s. **Pausado:** ↓ chega nos botões **Próximo episódio** (série), **Legenda** (YouTube) e **Áudio** (arquivo com mais de um idioma), ←/→ escolhe, OK aciona, ↑ sai |
 | OK | abre a capa | pausa / continua |
 | ⏯ | abre a capa | pausa / continua |
-| Voltar | volta uma tela; no meio das fileiras, sobe para o topo (só sai do app quem já está no topo) | sai do vídeo (guarda onde parou) |
+| Voltar | volta uma tela; no meio das fileiras, sobe para o topo; no topo, abre o menu; com o menu aberto, sai do app | sai do vídeo (guarda onde parou) |
 | ☰ (menu) | mostra o QR do painel dos pais | — |
 
 ## Para quem mexe no código

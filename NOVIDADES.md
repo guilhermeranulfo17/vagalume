@@ -1,5 +1,6 @@
-Vídeo do papai mais fácil de testar.
+TV com cara de streaming grande, e filmes da família pelo Google Drive.
 
-- Se a TV não conseguir tocar um vídeo seu, o painel avisa ao lado dele e explica como gravar no formato certo.
-- "Testar na TV agora" diz o que vai aparecer e confere, depois de alguns segundos, se o vídeo tocou.
-- O app do painel salvo na tela do celular se atualiza sozinho quando a TV muda de versão.
+- Início novo: a imagem do desenho ocupa o alto da tela, as fileiras ficam uma embaixo da outra e a capa escolhida fica sempre no mesmo lugar.
+- Menu do lado esquerdo (← na primeira capa): Início, Séries, Filmes e Favoritos. Cada um mostra todos os vídeos juntos.
+- Vídeos do YouTube travam menos em cena rápida (a TV pede o formato mais leve para o aparelho).
+- Vídeos guardados no seu Google Drive: é só colar o link no painel.

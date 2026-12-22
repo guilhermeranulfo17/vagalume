@@ -484,6 +484,8 @@ private fun PlayerYoutube(id: String, inicioMs: Long, estado: EstadoPlayer, lege
                         .build(),
                 )
                 fun js(codigo: String) { acharWebView(vista)?.evaluateJavascript("try{$codigo}catch(e){}", null) }
+                // Antes de abrir o YouTube: pede o formato que o Stick decodifica no chip (H.264, até 30 quadros).
+                acharWebView(vista)?.let { app.vagalume.sistema.FormatoLeve.aplicar(it) }
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         youTubePlayer.loadVideo(id, inicioMs / 1000f)

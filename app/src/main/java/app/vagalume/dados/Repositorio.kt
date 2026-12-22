@@ -217,6 +217,26 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
         return lista
     }
 
+    /**
+     * Seções do menu lateral, só as que têm alguma coisa. Filme = vídeo fora de série que está numa
+     * categoria de filmes (ícone claquete) ou tem 40 min ou mais (decisão 46).
+     */
+    fun secoes(perfil: String): List<Secao> {
+        val videos = videosDo(perfil).sortedByDescending { it.adicionadoEm }
+        val todos = agrupar(videos, perfil)
+        val favoritos = memoria.favoritos(perfil)
+        val catFilmes = catalogo.categorias.filter { it.icone == "claquete" }.map { it.id }.toSet()
+        return listOf(
+            Secao(SECAO_SERIES, "Séries", "serie", todos.filterIsInstance<ItemSerie>().sortedBy { it.titulo.lowercase() }),
+            Secao(SECAO_FILMES, "Filmes", "claquete", todos.filterIsInstance<ItemVideo>().filter { i ->
+                i.video.categorias.any { it in catFilmes } || i.video.duracaoMin >= 40
+            }),
+            Secao(SECAO_FAVORITOS, "Favoritos", "coracao", todos.filter { it.chave in favoritos }),
+        ).filter { it.itens.isNotEmpty() }
+    }
+
+    fun secao(perfil: String, id: String): Secao? = secoes(perfil).firstOrNull { it.id == id }
+
     /** O item escolhido pelo pai para aparecer grande ao abrir (se este perfil puder ver). */
     fun destaque(perfil: String): Item? {
         val chave = catalogo.destaque ?: return null
@@ -279,6 +299,9 @@ class Repositorio(val loja: Loja, val memoria: Memoria, val uso: Uso) {
     private val gravador = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gravar").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
 
     companion object {
+        const val SECAO_SERIES = "series"
+        const val SECAO_FILMES = "filmes"
+        const val SECAO_FAVORITOS = "favoritos"
         const val MAX_FILEIRAS = 5
         const val MAX_NOVIDADES = 10
 

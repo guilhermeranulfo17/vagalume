@@ -58,6 +58,7 @@ class Painel(
     private val diagnostico: (apagar: Boolean) -> JSONObject = { JSONObject() },
     private val tempo: TempoDaTv? = null,
     private val archive: InternetArchive = InternetArchive(),
+    private val drive: GoogleDrive = GoogleDrive(),
     /** Pasta dos vídeos do pai (Hora de brincar). Nula = recurso desligado. */
     private val pastaPai: File? = null,
     private val testarBrincar: (() -> Unit)? = null,
@@ -252,9 +253,24 @@ class Painel(
                     .put("original", info.titulo).put("canal", info.canal).put("capa", info.capa)
             }
             is Link.InternetArchive -> analisarArchive(l)
+            is Link.Drive -> analisarDrive(l, existente(GoogleDrive.endereco(l.id))?.titulo)
             is Link.Arquivo -> sugestao(JSONObject(), Links.tituloDoArquivo(l.url), "").put("tipo", "arquivo").put("url", l.url)
                 .put("jaExiste", existente(l.url)?.titulo ?: JSONObject.NULL)
         }
+    }
+
+    /** Vídeo do Google Drive: confere se está aberto para quem tem o link e se o formato toca no Stick. */
+    private fun analisarDrive(l: Link.Drive, jaExiste: String?): JSONObject {
+        val info = drive.info(l.id)
+            ?: return JSONObject().put("tipo", "erro").put("mensagem", "A TV não conseguiu falar com o Google Drive. Confira a internet e tente de novo.")
+        if (!info.aberto) return JSONObject().put("tipo", "erro").put("mensagem",
+            "Esse vídeo do Drive está fechado. No Drive: ⋮ → Compartilhar → Acesso geral → \"Qualquer pessoa com o link\". Depois cole o link de novo.")
+        if (!GoogleDrive.tocaNaTv(info.nome, info.tipo)) return JSONObject().put("tipo", "erro").put("mensagem",
+            "Esse vídeo é ${info.nome?.substringAfterLast('.', "")?.uppercase()?.ifEmpty { null } ?: "de um formato"} que a TV não toca. Ele precisa virar .mp4 antes (no computador, o HandBrake, grátis, faz isso).")
+        val nome = info.nome?.let(Links::tituloDoArquivo) ?: "Vídeo do Drive"
+        return sugestao(JSONObject(), nome, "").put("tipo", "arquivo").put("url", GoogleDrive.endereco(l.id))
+            .put("capa", GoogleDrive.capa(l.id)).put("origem", "drive")
+            .put("jaExiste", jaExiste ?: JSONObject.NULL)
     }
 
     /** Página do Internet Archive: um vídeo vira cadastro normal; vários viram uma coleção (como playlist). */

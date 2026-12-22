@@ -161,6 +161,9 @@ data class ItemSerie(val serie: Serie, val episodios: List<Video>) : Item {
 
 enum class TipoFileira { CONTINUAR, PARA_VOCE, FAVORITOS, NOVIDADES, CATEGORIA }
 
+/** Seção do menu lateral da TV (Séries, Filmes, Favoritos): todos os itens, em grade. */
+data class Secao(val id: String, val titulo: String, val icone: String, val itens: List<Item>)
+
 data class Fileira(
     val id: String,
     val titulo: String,

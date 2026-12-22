@@ -112,6 +112,10 @@ object Icones {
         Traco("M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.4 1.7-1.4H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3z"),
     )
 
+    val Casa = criar("casa", Traco("M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6.5H9V21H4.5a1 1 0 0 1-1-1z"))
+    /** Uma TV com antena (séries: vários episódios). */
+    val Serie = criar("serie", Traco("M4.5 8h15A1.5 1.5 0 0 1 21 9.5v9A1.5 1.5 0 0 1 19.5 20h-15A1.5 1.5 0 0 1 3 18.5v-9A1.5 1.5 0 0 1 4.5 8z", true), Traco("M8.5 3.5 12 7l3.5-3.5", true), Traco("M10.2 11v6l5-3z"))
+
     /** Ícone de uma fileira a partir do nome guardado no catálogo. */
     fun porNome(nome: String): ImageVector = when (nome) {
         "continuar" -> Continuar
@@ -131,6 +135,8 @@ object Icones {
         "dino" -> Dino
         "pincel" -> Pincel
         "claquete" -> Claquete
+        "serie" -> Serie
+        "casa" -> Casa
         else -> Estrela
     }
 }

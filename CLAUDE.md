@@ -91,7 +91,7 @@ Um único app Android no Fire Stick faz tudo:
 ## Painel dos pais
 
 - Cadastrar vídeo **colando um link** (YouTube ou arquivo direto). Pra vídeo do YouTube, puxar título e capa automaticamente quando possível.
-- Sem upload de vídeo nem conversão (o YouTube faz isso pros vídeos do próprio pai).
+- Sem upload de vídeo nem conversão. Vídeos do próprio pai: link do **Google Drive** (decisão 59) ou YouTube; exceção: os curtos da Hora de brincar (decisão 41).
 - Título, capa (a do link ou imagem enviada), áudio do título (arquivo gravado no celular), categoria, série, episódio.
 - Escolher quais perfis veem cada vídeo.
 - Arrastar pra ordenar fileiras; escolher destaque.
@@ -100,7 +100,7 @@ Um único app Android no Fire Stick faz tudo:
 
 ## Conteúdo
 
-- V1: **só vídeos escolhidos pelo pai**, cadastrados por link (os dele, subidos no YouTube como "não listado", ou de fontes legais).
+- V1: **só vídeos escolhidos pelo pai**, cadastrados por link (os dele, no Google Drive ou no YouTube, ou de fontes legais).
 - YouTube entra já na V1, **sempre pelo player oficial** (ver decisão 3).
 - **Proibido** baixar vídeo de Netflix, YouTube ou qualquer streaming.
 - Vídeos de teste: curtas abertos da Blender Foundation, **conferindo a licença de cada um** e registrando a atribuição.
@@ -141,6 +141,7 @@ Um único app Android no Fire Stick faz tudo:
 - Fase 4 (Painel): **aprovada** (o dono liberou a fase 5 com "Pode começar", 16/12/2026). Histórico: a v0.4.1 corrige vídeo novo escondido fora da tela; v0.4.2 capas do YouTube; v0.4.3 legenda no ↑/↓ e nome na tela; v0.4.4 assinatura no Android 9 (quem tem até a 0.4.3 atualiza uma vez pelo Downloader); v0.4.5 e v0.4.6 rodadas noturnas (desempenho, visual, fala dos títulos, internet caída, Voltar seguro, diagnóstico).
 - Fase 5 (Controle dos pais): **aprovada** (16/12/2026). 0.5.3 nomes arrumados e filmes; 0.5.4 travamento, legenda/áudio na pausa, Internet Archive. A fase 5 entregou: limite por dia, horário, aviso de 5 min, tolerância, tela calma, PIN na TV para dar mais tempo, +15/+30 pelo painel, histórico de 7 dias e fileira "Você vai gostar".
 - Fase 5b (Hora de brincar): **pronta na 0.6.0, esperando o ok do dono.**
+- 0.7.0: Início no formato dos streamings grandes (menu lateral, seções Séries/Filmes/Favoritos), YouTube em H.264 e vídeos pelo Google Drive.
 - Publicação: APK por GitHub Release (arquivo `VERSAO`; o Actions cria a Release sozinho, esta sessão não consegue enviar tags). Secrets da chave de assinatura criados pelo dono (16/12/2026). Vídeos de teste na Release `videos-teste`.
 
 ## Decisões registradas
@@ -159,10 +160,10 @@ Um único app Android no Fire Stick faz tudo:
 7. **Visual e nome:** **Vagalume**. Referência obrigatória: `design/final-vagalume.html` / `.png`.
    - Fundo azul-noite (#070B16 com gradientes navy), cor de destaque amarelo-vagalume **#FFE27A**, texto #F3F5FA. Fonte **Nunito** (900 títulos, 700–800 resto), embutida no app.
    - Logo: palavra "vagalume" em minúsculas + pontinho amarelo brilhante.
-   - Destaque do topo numa "janela" de cantos arredondados (32px), imagem com degradê escuro à esquerda.
+   - ~~Destaque do topo numa "janela" de cantos arredondados~~ → desde a 0.7.0 a arte vai de ponta a ponta (decisão 57).
    - **3 capas grandes por fileira** (16:9, cantos 24px), nome sobre a capa em baixo.
    - Foco: contorno amarelo 7px + brilho amarelo + capa cresce ~6%. As outras capas ficam um pouco apagadas.
-   - **Barra de ícones à esquerda** (da direção C): um ícone grande por fileira (continuar, favoritos, novidades, categorias). A fileira atual fica amarela. Uma fileira por vez na tela.
+   - ~~Barra de ícones por fileira, uma fileira por vez, destaque em janela arredondada~~ → trocado na 0.7.0 pelo formato da decisão 57 (pedido do dono). Cores, fonte, logo e foco continuam.
    - Margens seguras de TV: ~96px nas laterais, ~48px em cima/embaixo.
 
 8. **Repositório público** `guilhermeranulfo17/vagalume`. Nada pessoal nele: nomes e fotos reais dos filhos ficam só na TV; no código, perfis de exemplo ("Perfil 1", "Perfil 2").
@@ -215,3 +216,6 @@ Um único app Android no Fire Stick faz tudo:
 54. **Próximo episódio na pausa (0.6.2):** o dono procurou um botão para pular de episódio. Na pausa, quando o vídeo é de uma série e existe o seguinte, o primeiro botão é "Próximo episódio" (a primeira sugestão de `Repositorio.sugestoes` já é o episódio seguinte). Respeita o tempo de tela.
 55. **Painel salvo como app no celular (PWA):** o dono abria pelo ícone e via o painel antigo. Desde a 0.6.3 o `index.html` sai com `painel.js?v=VERSÃO`, e o `painel.js` recarrega a página uma vez quando a TV responde outra versão (também ao voltar para o app).
 56. **Vídeo do pai que não toca:** o Stick pode não abrir vídeo HDR/HEVC do iPhone. A TV anota o código do erro em `pai/ID.erro` (apaga quando toca) e segue para o pote; `/api/tudo` manda `paiErro` e o painel explica: iPhone → Ajustes → Câmera → Formatos → "Mais compatível" e desligar "Vídeo HDR".
+57. **Início no formato dos streamings grandes (0.7.0, pedido do dono: "engenharia reversa da Netflix, hoje fica confuso").** Copia a *estrutura e a navegação*, nunca marca, logo, cor, som ou tela (regra do visual). Arte do item em foco de ponta a ponta no alto à direita, sumindo no fundo; nome, tipo (SÉRIE), duração/episódios e, só no topo, Assistir/♥ encostados nas fileiras. Fileiras empilhadas: a atual inteira e a de baixo aparecendo cortada (mostra que tem mais). A capa em foco fica no primeiro lugar e a fileira anda, menos perto do fim (nunca sobra buraco). As fileiras vão até a borda e passam atrás do menu. **Menu lateral** (← na primeira capa): ícones discretos; aberto, escurece a tela e mostra os nomes: perfil (se houver mais de um), Início, Séries, Filmes, Favoritos (só os que têm algo, `Repositorio.secoes`). Cada seção abre `TelaGrade`: todos os itens em grade de 4, com a arte do item em foco atrás; ← na primeira coluna volta. Voltar: meio das fileiras → topo → menu → sai do app (decisão 30 atualizada). Substitui a decisão 7 na parte da barra de ícones e da janela do destaque.
+58. **YouTube travando em cena rápida (0.7.0):** `sistema/FormatoLeve.kt` injeta, pelo `androidx.webkit` (`addDocumentStartJavaScript`, só em youtube.com/youtube-nocookie.com), um script que diz ao player oficial que só H.264 até 30 quadros é suportado (como a extensão h264ify). O Stick decodifica H.264 no chip; AV1/VP9 e 60 quadros pesam. Não baixa nem mexe no vídeo. WebView sem esse recurso fica como antes. Conferido no Chromium; no Stick, conferir com o dono.
+59. **Google Drive (0.7.0):** o dono não quer subir os filmes da família no YouTube (medo de ser marcado como de outra pessoa). Link `drive.google.com/file/d/ID` → arquivo tocado pelo Media3 em `drive.usercontent.google.com/download?id=ID&export=download&confirm=t` (pula o aviso de vírus dos arquivos grandes), capa `drive.google.com/thumbnail?id=ID`. O painel confere antes: arquivo aberto para "qualquer pessoa com o link" e formato que o Stick toca (.mp4/.mov/.mkv/.webm; .avi/.wmv/.mpg recusados com a dica do HandBrake). Link de pasta é recusado com explicação. O link fica só na TV (nunca no repositório). Limite conhecido: o Google pode segurar por um tempo arquivo baixado demais; para uso de casa não deve acontecer.

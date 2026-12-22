@@ -663,7 +663,7 @@ function apagarSerie(s) {
 function telaAdicionar(main) {
   const serieFixa = estado.serieParaAdicionar ? serieDe(estado.serieParaAdicionar) : null;
   main.append(el("h1", {}, serieFixa ? "Novo episódio" : "Adicionar"),
-    el("p.dica", {}, serieFixa ? "Para a série \"" + serieFixa.titulo + "\"." : "Cole o link de um vídeo do YouTube, de uma playlist inteira ou de um arquivo de vídeo (.mp4)."));
+    el("p.dica", {}, serieFixa ? "Para a série \"" + serieFixa.titulo + "\"." : "Cole o link de um vídeo do Google Drive, do YouTube, de uma playlist inteira ou de um arquivo de vídeo (.mp4)."));
 
   const campo = el("textarea.entrada", { placeholder: "Cole o link aqui", rows: 2, autocapitalize: "off", autocorrect: "off", spellcheck: "false" });
   const ler = el("button.btn.forte.largo", { onclick: () => analisar() }, "Ler link");
@@ -671,7 +671,10 @@ function telaAdicionar(main) {
   main.append(campo, el("div", { style: "height:10px" }), ler, resultado,
     el("div.caixa", { style: "margin-top:22px" },
       el("b", {}, "Como copiar o link no YouTube"),
-      el("p.dica", { style: "margin:6px 0 0" }, "No vídeo (ou na playlist), toque em Compartilhar → Copiar link. Depois volte aqui e cole. Vídeos \"não listados\" funcionam; vídeos privados não.")));
+      el("p.dica", { style: "margin:6px 0 0" }, "No vídeo (ou na playlist), toque em Compartilhar → Copiar link. Depois volte aqui e cole. Vídeos \"não listados\" funcionam; vídeos privados não.")),
+    el("div.caixa", { style: "margin-top:12px" },
+      el("b", {}, "Vídeos da família no Google Drive"),
+      el("p.dica", { style: "margin:6px 0 0" }, "No app do Drive, no vídeo: ⋮ → Compartilhar → Acesso geral → \"Qualquer pessoa com o link\" → Copiar link. Cole aqui. O vídeo continua só no seu Drive; a TV toca direto de lá. Precisa ser .mp4 (ou .mov/.mkv).")));
 
   campo.addEventListener("paste", () => setTimeout(analisar, 30));
   campo.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); analisar(); } });
@@ -804,7 +807,7 @@ function formularioVideo(caixa, r, serieFixa) {
   } }, icone("tv"), "Colocar na TV");
 
   estado.pendente = true;
-  const infoDuracao = el("span.miuda", {}, youtube ? r.canal || "YouTube" : r.origem === "archive" ? "Internet Archive" + (duracaoMin ? " · " + duracaoMin + " min" : "") : "Arquivo de vídeo");
+  const infoDuracao = el("span.miuda", {}, youtube ? r.canal || "YouTube" : r.origem === "archive" ? "Internet Archive" + (duracaoMin ? " · " + duracaoMin + " min" : "") : r.origem === "drive" ? "Google Drive" : "Arquivo de vídeo");
   trocar(caixa, 
     falta("Colocar na TV"),
     el("div.caixa", {},

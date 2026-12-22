@@ -25,6 +25,8 @@ sealed interface Tela {
     data object Perfis : Tela
     data object Inicio : Tela
     data class Serie(val id: String) : Tela
+    /** Seção do menu lateral (Séries, Filmes, Favoritos). */
+    data class Grade(val secao: String) : Tela
     data class Player(val videoId: String) : Tela
     data object Painel : Tela
     /** Hora de brincar: no fim de um desenho, ou teste pedido pelo painel. */
@@ -44,6 +46,7 @@ fun AppVagalume(
     val pilha = remember { mutableStateListOf(telaInicial) }
     var perfilId by remember { mutableStateOf(repo.perfisAtivos.singleOrNull()?.id ?: repo.perfisAtivos.firstOrNull()?.id) }
     val estadoInicio = remember { EstadoInicio() }
+    val indicesGrade = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     val perfil = repo.catalogo.perfis.firstOrNull { it.id == perfilId } ?: repo.catalogo.perfis.first()
 
     fun ir(t: Tela) { pilha.add(t) }
@@ -60,10 +63,10 @@ fun AppVagalume(
     val noVideo = atual is Tela.Player
     LaunchedEffect(noVideo) { if (!noVideo) while (true) { delay(15_000); tique++ } }
     val situacao = remember(perfil, versao, tique, atual) { repo.situacao(perfil) }
-    val bloqueado = !situacao.livre && (atual == Tela.Inicio || atual is Tela.Serie)
+    val bloqueado = !situacao.livre && (atual == Tela.Inicio || atual is Tela.Serie || atual is Tela.Grade)
     // Pausa da Hora de brincar em andamento (app reaberto no meio dela): o pote continua.
     val pausa = remember(perfil, versao, tique, atual) { repo.pausaRestanteMs(perfil) }
-    val emPausa = pausa != null && (atual == Tela.Inicio || atual is Tela.Serie || atual is Tela.Player)
+    val emPausa = pausa != null && (atual == Tela.Inicio || atual is Tela.Serie || atual is Tela.Grade || atual is Tela.Player)
     // O pai pediu pelo painel para ver a Hora de brincar na TV.
     val teste = repo.testeBrincar
     LaunchedEffect(teste) { if (teste > 0 && pilha.last() !is Tela.Brincar && pilha.last() != Tela.Abertura) ir(Tela.Brincar(teste = true)) }
@@ -95,7 +98,14 @@ fun AppVagalume(
                     is ItemSerie -> ir(Tela.Serie(item.serie.id))
                     is ItemVideo -> ir(Tela.Player(item.video.id))
                 }
-            }, aoVazio = { TelaPainel(infoPainel, aoVoltar = null) })
+            }, aoVazio = { TelaPainel(infoPainel, aoVoltar = null) }, aoSecao = { ir(Tela.Grade(it)) },
+                aoPerfis = if (repo.perfisAtivos.size > 1) ({ recomecarCom(Tela.Perfis) }) else null)
+            is Tela.Grade -> TelaGrade(repo, perfil, atual.secao, indicesGrade, aoAbrir = { item ->
+                when (item) {
+                    is ItemSerie -> ir(Tela.Serie(item.serie.id))
+                    is ItemVideo -> ir(Tela.Player(item.video.id))
+                }
+            }, aoVoltar = { voltar() })
             is Tela.Brincar -> TelaBrincar(repo, perfil, teste = atual.teste, comVideo = true, pinTv = pinTv, aoTerminar = { cumpriu ->
                 if (!atual.teste) repo.terminarPausa(perfil, cumpriu)
                 voltar()

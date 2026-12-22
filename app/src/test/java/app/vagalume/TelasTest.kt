@@ -1,5 +1,7 @@
 package app.vagalume
 
+import app.vagalume.dados.Categoria
+import app.vagalume.dados.ItemVideo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -75,7 +77,40 @@ class TelasTest {
     @Test fun inicio() { abrir(Tela.Inicio); foto("1-inicio-destaque") }
     @Test fun inicioOutraCapa() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionRight.keyCode, Key.DirectionRight.keyCode); foto("2-inicio-terceira-capa") }
     @Test fun inicioOutraFileira() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionRight.keyCode); foto("3-inicio-segunda-fileira") }
-    @Test fun inicioBarra() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode); foto("4-inicio-barra-icones") }
+    @Test fun inicioBarra() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode); foto("4-inicio-menu") }
+    /** Filmes (categoria com claquete ou 40 min ou mais) ganham a seção "Filmes" no menu, com todos juntos. */
+    @Test fun secaoFilmes() {
+        val app = prepararImagens()
+        app.repositorio.loja.mudar { c ->
+            c.copy(
+                categorias = c.categorias + Categoria("filmes", "Filmes", "claquete"),
+                videos = c.videos.map { v -> if (v.serieId == null) v.copy(categorias = v.categorias + "filmes") else v },
+            )
+        }
+        val perfil = app.repositorio.perfisAtivos.first().id
+        val filmes = app.repositorio.secao(perfil, Repositorio.SECAO_FILMES)!!
+        assertTrue(filmes.itens.isNotEmpty() && filmes.itens.all { it is ItemVideo })
+        regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio) } }
+        esperar(1_500)
+        teclas(Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode)
+        foto("4c-menu-com-filmes")
+        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.Enter.keyCode)
+        esperar(800)
+        regra.onNodeWithText("FILMES").assertExists()
+        teclas(Key.DirectionRight.keyCode)
+        foto("4d-secao-filmes")
+    }
+    /** Menu → Séries abre a grade com todas as séries; ← na primeira coluna volta para o Início. */
+    @Test fun menuAbreSecao() {
+        abrir(Tela.Inicio)
+        teclas(Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode, Key.DirectionDown.keyCode, Key.Enter.keyCode)
+        esperar(800)
+        regra.onNodeWithText("SÉRIES").assertExists()
+        foto("4b-secao-series")
+        teclas(Key.DirectionLeft.keyCode)
+        esperar(500)
+        regra.onNodeWithText("SÉRIES").assertDoesNotExist()
+    }
     @Test fun inicioDestaque() { abrir(Tela.Inicio); teclas(Key.DirectionDown.keyCode, Key.DirectionUp.keyCode); foto("5-inicio-botao-assistir") }
     @Test fun botaoMenuAbreOPainel() {
         val app = prepararImagens()
@@ -91,13 +126,13 @@ class TelasTest {
         esperar(500)
         foto("11-painel-versao-nova")
     }
-    // O pai estava na barra de ícones, na segunda fileira: subir tem que chegar no Assistir e no coração.
+    // Da segunda fileira, subir chega no topo (Assistir) e → vai para o coração.
     @Test fun barraSobeAteOCurtir() {
         val app = prepararImagens()
         regra.setContent { TelaDeTV { AppVagalume(app.repositorio, aoSair = {}, telaInicial = Tela.Inicio) } }
         esperar(1_500)
         val perfil = app.repositorio.perfisAtivos.first().id
-        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode, Key.DirectionLeft.keyCode,
+        teclas(Key.DirectionDown.keyCode, Key.DirectionDown.keyCode,
             Key.DirectionUp.keyCode, Key.DirectionUp.keyCode, Key.DirectionRight.keyCode)
         foto("14-barra-subiu-no-curtir")
         teclas(Key.Enter.keyCode)
@@ -166,7 +201,7 @@ class TelasTest {
 
     private fun voltarNoControle() { regra.runOnUiThread { regra.activity.onBackPressedDispatcher.onBackPressed() }; esperar(600) }
 
-    /** Criança no meio das fileiras aperta Voltar: sobe para o topo; só sai do app quem já está no topo. */
+    /** Criança no meio das fileiras aperta Voltar: sobe para o topo, depois abre o menu; só então sai do app. */
     @Test fun voltarSobeAntesDeSair() {
         val app = prepararImagens()
         var saiu = 0
@@ -177,7 +212,10 @@ class TelasTest {
         assertTrue("não podia ter saído", saiu == 0)
         foto("17-voltar-subiu")
         voltarNoControle()
-        assertTrue("no topo, Voltar sai", saiu == 1)
+        assertTrue("no topo, Voltar abre o menu", saiu == 0)
+        regra.onNodeWithText("Início").assertExists()
+        voltarNoControle()
+        assertTrue("com o menu aberto, Voltar sai", saiu == 1)
     }
 
     /** A TV fala o nome da capa em que a criança parou; desligado no painel, fica calada. */

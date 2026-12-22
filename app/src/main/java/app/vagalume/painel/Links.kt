@@ -14,6 +14,8 @@ sealed interface Link {
     data class Arquivo(val url: String) : Link
     /** Página do Internet Archive (archive.org/details/...): a TV procura o vídeo .mp4 dentro dela. */
     data class InternetArchive(val id: String, val arquivo: String? = null) : Link
+    /** Arquivo no Google Drive (compartilhado com "qualquer pessoa com o link"): toca direto, sem YouTube. */
+    data class Drive(val id: String) : Link
     data class Invalido(val motivo: String) : Link
 }
 
@@ -21,6 +23,7 @@ object Links {
     private val ID_VIDEO = Regex("^[A-Za-z0-9_-]{11}$")
     private val ID_LISTA = Regex("^[A-Za-z0-9_-]{10,64}$")
     private val ID_ARCHIVE = Regex("^[A-Za-z0-9._-]{1,100}$")
+    private val ID_DRIVE = Regex("^[A-Za-z0-9_-]{20,80}$")
     private val EXT_VIDEO = listOf(".mp4", ".m4v", ".webm", ".mkv", ".mov", ".m3u8", ".mpd")
 
     fun entender(bruto: String): Link {
@@ -53,6 +56,13 @@ object Links {
                 lista != null -> Link.PlaylistYoutube(lista)
                 else -> Link.Invalido("Esse link do YouTube não é de um vídeo nem de uma playlist.")
             }
+        }
+        if (host == "drive.google.com" || host == "docs.google.com" || host == "drive.usercontent.google.com") {
+            val partes = caminho.trim('/').split('/')
+            if ("folders" in partes) return Link.Invalido("Esse é o link de uma pasta. Abra a pasta no Drive e copie o link de cada vídeo (⋮ → Compartilhar → Copiar link).")
+            val i = partes.indexOf("d")
+            val id = (if (i >= 0) partes.getOrNull(i + 1) else params["id"])?.takeIf(ID_DRIVE::matches)
+            return if (id != null) Link.Drive(id) else Link.Invalido("Não achei o vídeo nesse link do Drive. Copie o link do arquivo (⋮ → Compartilhar → Copiar link).")
         }
         if (host == "archive.org") {
             val partes = caminho.trim('/').split('/').map { URLDecoder.decode(it, "UTF-8") }
@@ -92,6 +102,42 @@ object Links {
             c.responseCode in 200..399 && (tipo.startsWith("video/") || "mpegurl" in tipo || "dash+xml" in tipo)
         } finally { c.disconnect() }
     }.getOrDefault(false)
+}
+
+/**
+ * Google Drive: o arquivo precisa estar em "Qualquer pessoa com o link". A TV toca pelo endereço de download
+ * (com `confirm=t`, que pula o aviso de "arquivo grande demais para verificar vírus"), aos pedaços, como um .mp4 comum.
+ */
+open class GoogleDrive {
+    data class Info(val nome: String?, val tipo: String?, val aberto: Boolean)
+
+    open fun info(id: String): Info? = runCatching {
+        val c = (URL(endereco(id)).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000; instanceFollowRedirects = true
+            setRequestProperty("Range", "bytes=0-1")
+        }
+        try {
+            val codigo = c.responseCode
+            val tipo = c.contentType?.lowercase()?.substringBefore(';')
+            val nome = c.getHeaderField("Content-Disposition")?.let(::nomeDoArquivo)
+            Info(nome, tipo, codigo in 200..299 && tipo != null && !tipo.startsWith("text/html"))
+        } finally { c.disconnect() }
+    }.getOrNull()
+
+    companion object {
+        fun endereco(id: String) = "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
+        fun capa(id: String) = "https://drive.google.com/thumbnail?id=$id&sz=w1280"
+
+        /** Formatos que o Fire Stick toca. Filme antigo em .avi/.wmv/.mpg precisa virar .mp4 antes. */
+        private val TOCA = listOf(".mp4", ".m4v", ".mov", ".mkv", ".webm")
+        fun tocaNaTv(nome: String?, tipo: String?): Boolean =
+            nome?.lowercase()?.let { n -> TOCA.any { n.endsWith(it) } } ?: (tipo?.startsWith("video/") == true && tipo !in setOf("video/x-msvideo", "video/x-ms-wmv", "video/mpeg"))
+
+        fun nomeDoArquivo(disp: String): String? {
+            Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(disp)?.let { return URLDecoder.decode(it.groupValues[1], "UTF-8") }
+            return Regex("filename=\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(disp)?.groupValues?.get(1)
+        }
+    }
 }
 
 /** Busca título e capa no YouTube (oEmbed: público, sem chave, sem conta). */
